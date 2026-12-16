@@ -5,14 +5,18 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 export const transactionOptions = { maxWait: 15_000, timeout: 20_000 };
 
-/** Pooled Neon connections drop interactive transactions unless Prisma skips prepared statements. */
+/**
+ * Neon's pooler supports prepared statements, so Prisma's pgbouncer=true mode is not forced:
+ * it wraps every query in BEGIN/DEALLOCATE ALL/COMMIT (4 round trips to us-east-2 instead of 1).
+ * Put pgbouncer=true in DATABASE_URL to bring it back if "prepared statement" errors appear.
+ */
 export function poolerDatabaseUrl(raw: string | undefined): string | undefined {
   if (!raw || !raw.includes("-pooler")) return raw;
   const q = raw.indexOf("?");
   const base = q === -1 ? raw : raw.slice(0, q);
   const params = new URLSearchParams(q === -1 ? "" : raw.slice(q + 1));
-  if (!params.has("pgbouncer")) params.set("pgbouncer", "true");
-  if (!params.has("connection_limit")) params.set("connection_limit", "5");
+  // Dashboard/Reports fire ~20 queries at once; 5 connections queued them.
+  if (!params.has("connection_limit")) params.set("connection_limit", "10");
   const next = params.toString();
   return next ? `${base}?${next}` : base;
 }

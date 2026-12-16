@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import type { Role } from "@prisma/client";
 import { auth } from "@/auth";
@@ -10,7 +11,7 @@ export type SessionUser = {
   role: Role;
 };
 
-export async function getSessionUser(): Promise<SessionUser | null> {
+export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   const session = await auth();
   if (!session?.user?.id) return null;
   return {
@@ -19,7 +20,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     email: session.user.email ?? "",
     role: normalizeRole(session.user.role),
   };
-}
+});
 
 export async function requireUser(): Promise<SessionUser> {
   const user = await getSessionUser();

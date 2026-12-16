@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { addDays, monthBoundsIst, startOfTodayIst } from "@/lib/utils";
 import { KPI_TARGETS } from "@/lib/labels";
-import { contributionForLines, itemUnitCostMap } from "@/server/costing";
+import { itemUnitCostMap } from "@/server/costing";
 
 function monthBounds(ref = new Date()) {
   return monthBoundsIst(ref);
@@ -109,10 +109,13 @@ export async function getMentorKpis(ref = new Date()) {
 
   const commercialInvoices = invoices.filter((i) => i.kind === "COMMERCIAL");
   const salesTotal = commercialInvoices.reduce((s, i) => s + i.total, 0);
-  const contrib = await contributionForLines(
-    prisma,
-    commercialInvoices.flatMap((i) => i.lines.map((l) => ({ itemId: l.itemId, qty: l.qty, taxable: l.taxable }))),
-  );
+  const soldLines = commercialInvoices.flatMap((i) => i.lines);
+  const unitCosts = await itemUnitCostMap(prisma, [
+    ...new Set([...finishedItems.map((item) => item.id), ...soldLines.map((l) => l.itemId)]),
+  ]);
+  const soldCost = soldLines.reduce((s, l) => s + l.qty * (unitCosts.get(l.itemId) ?? 0), 0);
+  const soldRevenue = soldLines.reduce((s, l) => s + l.taxable, 0);
+  const contrib = { cost: soldCost, contribution: soldRevenue - soldCost, pct: pct(soldRevenue - soldCost, soldRevenue) };
 
   const planned = production.reduce((s, p) => s + (p.workOrder?.plannedQty ?? 0), 0);
   const good = production.reduce((s, p) => s + p.outputQty, 0);
@@ -163,10 +166,6 @@ export async function getMentorKpis(ref = new Date()) {
     return last ? last >= start : false;
   });
 
-  const unitCosts = await itemUnitCostMap(
-    prisma,
-    finishedItems.map((item) => item.id),
-  );
   const skuRows = finishedItems.map((item) => {
       const lines = commercialInvoices.flatMap((inv) => inv.lines.filter((l) => l.itemId === item.id));
       const qtySold = lines.reduce((s, l) => s + l.qty, 0);
