@@ -36,7 +36,7 @@ export default async function InvoicesPage({
     prisma.invoice.count({ where }),
     prisma.invoice.findMany({
       where,
-      include: { customer: true, challans: true },
+      include: { customer: { select: { name: true } } },
       orderBy: { [sort]: dir } as Prisma.InvoiceOrderByWithRelationInput,
       skip: pageSkip(page),
       take: DEFAULT_PAGE_SIZE,

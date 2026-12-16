@@ -380,15 +380,17 @@ export async function publishWebsiteCatalog() {
       missing += await pushAssetsForItem(settings, item);
     }
     await clearQueue();
+    // Inactive SKUs are still sent so the website hides them; only active ones are live.
+    const live = catalog.filter((item) => item.isActive).length;
     const next: WebsiteSyncSettings = {
       ...settings,
       lastPublishAt: new Date().toISOString(),
       lastFlushAt: new Date().toISOString(),
       lastError: "",
-      lastStatus: `Published ${catalog.length} finished SKUs${missingPhotosNote(missing)}`,
+      lastStatus: `Published ${live} live SKUs${missingPhotosNote(missing)}`,
     };
     await writeWebsiteSyncSettings(next);
-    return { ok: true as const, count: catalog.length, settings: next };
+    return { ok: true as const, count: live, settings: next };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Publish failed.";
     const next = { ...settings, lastError: message, lastStatus: "Publish failed" };

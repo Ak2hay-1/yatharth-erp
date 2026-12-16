@@ -22,7 +22,6 @@ export default async function ReportsPage({
   const start = startOfTodayIst();
   const end = endOfDayIst(start);
   const in30 = endOfDayIst(addDays(start, 30));
-  const kpis = await getMentorKpis();
 
   const batchSelect = {
     id: true,
@@ -32,7 +31,8 @@ export default async function ReportsPage({
     item: { select: { name: true, unit: true } },
   } as const;
 
-  const [invoices, bills, expiringBatches, expiredBatches, production, wasteMoves, payments] = await Promise.all([
+  const [kpis, invoices, bills, expiringBatches, expiredBatches, production, wasteMoves, payments] = await Promise.all([
+    getMentorKpis(),
     prisma.invoice.findMany({
       where: { status: "CONFIRMED" },
       select: {

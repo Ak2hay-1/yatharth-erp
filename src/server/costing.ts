@@ -77,21 +77,6 @@ export async function itemUnitCostMap(tx: Tx, itemIds: string[]) {
   return map;
 }
 
-export async function contributionForLines(
-  tx: Tx,
-  lines: { itemId: string; qty: number; taxable: number }[],
-) {
-  const costs = await itemUnitCostMap(tx, [...new Set(lines.map((l) => l.itemId))]);
-  let cost = 0;
-  for (const line of lines) {
-    cost += line.qty * (costs.get(line.itemId) ?? 0);
-  }
-  const revenue = lines.reduce((s, l) => s + l.taxable, 0);
-  const contribution = revenue - cost;
-  const pct = revenue > 0 ? (contribution / revenue) * 100 : 0;
-  return { revenue, cost, contribution, pct };
-}
-
 export type MarkupPcts = {
   b2b: number;
   wholesale: number;
