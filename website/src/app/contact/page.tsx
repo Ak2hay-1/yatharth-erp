@@ -7,21 +7,17 @@ import { CONTACT, SITE_NAME } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Contact",
   description: `Contact ${SITE_NAME} for HORECA supply and distribution enquiries in Pune.`,
+  alternates: { canonical: "/contact" },
 };
 
 export default async function ContactPage() {
   const company = await fetchCompany();
-  const address = company
-    ? [company.address, [company.city, company.state].filter(Boolean).join(", "), company.pincode]
-        .filter(Boolean)
-        .join("\n")
-    : CONTACT.address;
-
+  // Address comes from site config, like the footer: the ERP company address has no street line.
   return (
     <div className="min-h-full bg-cream">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 md:grid-cols-2">
         <ContactDetails
-          address={address}
+          address={CONTACT.address}
           phone={company?.phone?.trim() || CONTACT.phone}
           email={company?.email?.trim() || CONTACT.email}
         />

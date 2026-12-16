@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { fetchCompany } from "@/lib/api";
-import { SITE_NAME } from "@/lib/site";
+import { CONTACT, SITE_NAME } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "About",
   description: `About ${SITE_NAME} — frozen foods manufacturer in Chinchwad, Pune.`,
+  alternates: { canonical: "/about" },
 };
 
 const PILLARS = [
@@ -31,10 +32,8 @@ const PILLARS = [
 export default async function AboutPage() {
   const company = await fetchCompany();
   const name = company?.name ?? "Yathartha Foods & Beverages";
-  const address = [
-    company?.address ?? "Shop No. 29, Harshal Heights, PCMC Link Road, Gawade Nagar, Chinchwad",
-    `${company?.city ?? "Pune"}, ${company?.state ?? "Maharashtra"} — ${company?.pincode ?? "411033"}`,
-  ].join("\n");
+  // Site config, like the footer: the ERP company address has no street line.
+  const address = CONTACT.address;
 
   return (
     <div className="min-h-full bg-cream">

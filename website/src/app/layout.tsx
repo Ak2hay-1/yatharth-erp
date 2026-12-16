@@ -40,9 +40,6 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
     images: ["/marketing/hero-burger.jpg"],
   },
-  alternates: {
-    canonical: SITE_URL,
-  },
   icons: {
     icon: [
       { url: "/favicon.svg", type: "image/svg+xml" },

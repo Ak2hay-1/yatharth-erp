@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { money, submitContact } from "@/lib/api";
+import { QuantityInput } from "@/components/quantity-input";
 import { useCart } from "@/lib/cart";
 import { buildOrderMessage, buildWhatsAppUrl, type OrderCustomer } from "@/lib/order-message";
 
@@ -39,7 +40,7 @@ function CartItemThumb({ item }: { item: { name: string; category: string; image
 }
 
 export function OrderReview() {
-  const { items, hydrated, subtotal, setQuantity, removeItem, clearCart, whatsAppPhone } = useCart();
+  const { items, hydrated, itemCount, subtotal, setQuantity, removeItem, clearCart, whatsAppPhone } = useCart();
   const [customer, setCustomer] = useState<OrderCustomer>(emptyCustomer);
   const [pending, setPending] = useState(false);
   const [status, setStatus] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -133,12 +134,9 @@ export function OrderReview() {
                 <div className="mt-3 flex flex-wrap items-center gap-3">
                   <label className="flex items-center gap-2 text-xs text-neutral-500">
                     Qty
-                    <input
-                      type="number"
-                      min={1}
-                      max={999}
+                    <QuantityInput
                       value={item.quantity}
-                      onChange={(e) => setQuantity(item.sku, Number(e.target.value) || 1)}
+                      onChange={(qty) => setQuantity(item.sku, qty)}
                       className="w-16 rounded border border-neutral-200 bg-neutral-50 px-2 py-1 text-sm"
                     />
                   </label>
@@ -159,9 +157,14 @@ export function OrderReview() {
             </li>
           ))}
         </ul>
-        {subtotal > 0 ? (
-          <p className="text-right text-lg font-bold text-neutral-900">Estimated total: {money(subtotal)}</p>
-        ) : null}
+        <div className="flex items-baseline justify-between gap-4 rounded-xl border border-neutral-200 bg-white p-4 shadow-sm">
+          <span className="text-sm text-neutral-500">
+            {itemCount} {itemCount === 1 ? "packet" : "packets"}
+          </span>
+          <span className="text-lg font-bold text-neutral-900">
+            Estimated total: {subtotal > 0 ? money(subtotal) : "rates on request"}
+          </span>
+        </div>
       </div>
 
       <form onSubmit={handlePlaceOrder} className="space-y-4 lg:col-span-2">

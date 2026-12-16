@@ -5,6 +5,7 @@ import { SITE_NAME } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Your order",
   description: `Review your order and send it to ${SITE_NAME} via WhatsApp or enquiry.`,
+  alternates: { canonical: "/order" },
 };
 
 export default function OrderPage() {

@@ -1,9 +1,13 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { CategoryGrid } from "@/components/category-grid";
 import { ProductCard } from "@/components/product-card";
 import { fetchProducts } from "@/lib/api";
 import { AUDIENCES, PARTNER_OFFERS, TRUST_POINTS, WHY_CHOOSE } from "@/lib/catalog";
+
+// The layout sets no canonical, so each page declares its own (a root one is inherited by every page).
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function HomePage() {
   const products = await fetchProducts();

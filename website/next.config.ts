@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve("."),
   },
+  // The nav calls the price list "E-Catalog", so people type this path.
+  async redirects() {
+    return [{ source: "/e-catalog", destination: "/price-list", permanent: true }];
+  },
   images: {
     // Vercel's image optimisation quota ran out and uncached sizes failed; serve originals instead.
     unoptimized: true,

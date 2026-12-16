@@ -15,6 +15,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const product = await fetchProduct(sku);
   if (!product) return { title: "Product" };
   return {
+    alternates: { canonical: `/products/${encodeURIComponent(product.sku)}` },
     title: product.name,
     description: `${product.name} — frozen food from ${SITE_NAME}. ${packLabel(product)}.`,
   };

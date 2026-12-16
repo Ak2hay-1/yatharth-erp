@@ -161,7 +161,8 @@ export function parseUnitsPerPkt(
   const patterns = [
     /(\d+)\s*\/\s*pkt/i,
     /(\d+)\s*[x×]/i,
-    /(\d+)\s*(?:pcs?|pieces?|units?|pkt|packs?)\b/i,
+    // ERP pack sizes are written as "12 Patties", "55 Nuggets (20 g each)", "25 Balls".
+    /(\d+)\s*(?:pcs?|pieces?|units?|pkt|packs?|patt(?:y|ies)|nuggets?|balls?)\b/i,
     /pack\s+of\s+(\d+)/i,
     /\((\d+)\s*\/\s*pkt\)/i,
   ];
