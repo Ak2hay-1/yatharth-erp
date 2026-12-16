@@ -7,6 +7,7 @@ import { SITE_NAME } from "@/lib/site";
 export const metadata: Metadata = {
   title: "E-Catalog — B2B price list",
   description: `Current B2B packet rates for HORECA and distributors — ${SITE_NAME}.`,
+  alternates: { canonical: "/price-list" },
 };
 
 const CATALOG_POINTS = [

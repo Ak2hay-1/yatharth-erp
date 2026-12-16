@@ -8,6 +8,7 @@ import { SITE_NAME } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Products",
   description: `Veg and non-veg frozen patties and nuggets from ${SITE_NAME}.`,
+  alternates: { canonical: "/products" },
 };
 
 function isTab(value: string | undefined): value is ProductTab {
@@ -18,12 +19,9 @@ function filterProducts(products: PublicProduct[], tab: ProductTab, query: strin
   let list = products;
   if (tab === "nuggets") list = list.filter((p) => /nugget/i.test(p.name));
   if (tab === "packs") {
-    list = list.filter(
-      (p) =>
-        p.packType === "HORECA" ||
-        p.unitsPerPkt >= 12 ||
-        /pack|bulk|horeca|carton/i.test(`${p.name} ${p.packSize} ${p.packType ?? ""}`),
-    );
+    // Products tagged HORECA in the ERP; until any are tagged, every multi-piece bulk pack.
+    const horeca = list.filter((p) => p.packType === "HORECA");
+    list = horeca.length > 0 ? horeca : list.filter((p) => p.unitsPerPkt > 1);
   }
   const needle = query.trim().toLowerCase();
   if (needle) {

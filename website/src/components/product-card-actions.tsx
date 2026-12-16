@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { QuantityInput } from "@/components/quantity-input";
 import { useCart } from "@/lib/cart";
 
 type ProductCardActionsProps = {
@@ -40,12 +41,9 @@ export function ProductCardActions({
       <div className="mt-6 space-y-4">
         <label className="block text-sm text-muted">
           Quantity (packets)
-          <input
-            type="number"
-            min={1}
-            max={999}
+          <QuantityInput
             value={quantity}
-            onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
+            onChange={setQuantity}
             className="mt-1 w-24 rounded-lg border border-neutral-200 bg-cream px-3 py-2 text-sm text-ink"
           />
         </label>
@@ -76,12 +74,9 @@ export function ProductCardActions({
       <div className="flex items-center justify-between gap-2">
         <label className="text-xs text-neutral-500">
           Qty
-          <input
-            type="number"
-            min={1}
-            max={999}
+          <QuantityInput
             value={quantity}
-            onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
+            onChange={setQuantity}
             className="ml-2 w-14 rounded border border-neutral-200 bg-neutral-50 px-2 py-1 text-sm text-neutral-900"
           />
         </label>

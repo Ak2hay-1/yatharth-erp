@@ -32,7 +32,7 @@ export const PRODUCT_CATEGORIES: ProductCategory[] = [
     slug: "horeca",
     title: "HORECA Packs",
     description: "Bulk packaging for restaurants, hotels and institutions.",
-    href: "/price-list",
+    href: "/products?tab=packs",
     image: "/marketing/category-horeca-pack.jpg",
   },
 ];

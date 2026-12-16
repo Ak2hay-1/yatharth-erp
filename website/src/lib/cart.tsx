@@ -79,11 +79,8 @@ export function CartProvider({ children, whatsAppPhone }: { children: ReactNode;
   }, []);
 
   const setQuantity = useCallback((sku: string, quantity: number) => {
-    const qty = Math.floor(quantity);
-    if (qty <= 0) {
-      setItems((prev) => prev.filter((i) => i.sku !== sku));
-      return;
-    }
+    // Removing an item is removeItem's job; a bad quantity is clamped, never a delete.
+    const qty = Math.min(999, Math.max(1, Math.floor(quantity) || 1));
     setItems((prev) => prev.map((i) => (i.sku === sku ? { ...i, quantity: qty } : i)));
   }, []);
 

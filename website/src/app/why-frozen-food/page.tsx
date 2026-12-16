@@ -5,6 +5,7 @@ import { SITE_NAME } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Why buy frozen food",
   description: `Benefits of frozen foods for HORECA — quality, convenience and cost savings from ${SITE_NAME}.`,
+  alternates: { canonical: "/why-frozen-food" },
 };
 
 const BENEFITS = [
