@@ -41,6 +41,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         path.startsWith("/login") ||
         path.startsWith("/api/auth") ||
         path.startsWith("/media/") ||
+        // Cron and setup routes check their own bearer secret.
+        path === "/api/sync/flush" ||
+        path === "/api/r2/backup" ||
+        path === "/api/setup/seed" ||
         /\.(?:svg|png|jpg|jpeg|gif|webp|ico)$/i.test(path)
       ) {
         return true;

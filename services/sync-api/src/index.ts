@@ -28,6 +28,13 @@ app.addContentTypeParser("application/json", { parseAs: "string" }, (req, body, 
   }
 });
 
+app.addHook("onSend", async (_req, reply) => {
+  reply.header("Strict-Transport-Security", "max-age=63072000; includeSubDomains");
+  reply.header("X-Content-Type-Options", "nosniff");
+  reply.header("X-Frame-Options", "DENY");
+  reply.header("Referrer-Policy", "strict-origin-when-cross-origin");
+});
+
 const websiteOrigin = process.env.WEBSITE_ORIGIN ?? "http://localhost:3002";
 await app.register(cors, {
   origin: [

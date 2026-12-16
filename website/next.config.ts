@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
     root: path.resolve("."),
   },
   images: {
+    // Vercel's image optimisation quota ran out and uncached sizes failed; serve originals instead.
+    unoptimized: true,
     remotePatterns: [
       { protocol: "https", hostname: "api.yatharthafoods.in", pathname: "/uploads/**" },
       { protocol: "http", hostname: "localhost", pathname: "/uploads/**" },
