@@ -3,6 +3,7 @@
   "framework": "nextjs",
   "regions": ["bom1"],
   "buildCommand": "prisma generate && prisma migrate deploy && next build",
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)website'",
   "crons": [
     {
       "path": "/api/sync/flush",
