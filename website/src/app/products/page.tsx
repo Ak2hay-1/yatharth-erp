@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { ProductCard } from "@/components/product-card";
 import { fetchProducts, type PublicProduct } from "@/lib/api";
@@ -6,9 +7,12 @@ import { PRODUCT_TABS, type ProductTab } from "@/lib/catalog";
 import { SITE_NAME } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Products",
-  description: `Veg and non-veg frozen patties and nuggets from ${SITE_NAME}.`,
-  alternates: { canonical: "/products" },
+  ...pageMetadata({
+    title: "Frozen Veg & Chicken Burger Patties and Nuggets, Wholesale",
+    description:
+      `Aloo, veg and chicken burger patties, chicken nuggets, cheese corn nuggets and cheese balls from ${SITE_NAME}, sold by the packet at B2B rates from Pune.`,
+    path: "/products",
+  }),
 };
 
 function isTab(value: string | undefined): value is ProductTab {

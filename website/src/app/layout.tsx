@@ -4,6 +4,8 @@ import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { WhatsAppFloat } from "@/components/whatsapp-float";
 import { fetchCompany } from "@/lib/api";
 import { CartProvider } from "@/lib/cart";
+import { JsonLd } from "@/components/json-ld";
+import { siteJsonLd } from "@/lib/seo";
 import { CONTACT, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
@@ -21,7 +23,7 @@ const playfair = Playfair_Display({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: SITE_NAME,
+    default: `Frozen Burger Patties & Nuggets Supplier in Pune | ${SITE_NAME}`,
     template: `%s | ${SITE_NAME}`,
   },
   description: SITE_DESCRIPTION,
@@ -56,6 +58,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${inter.variable} ${playfair.variable}`}>
       <body className="flex min-h-screen flex-col antialiased">
+        <JsonLd data={siteJsonLd(company)} />
         <CartProvider whatsAppPhone={whatsAppPhone}>
           <SiteHeader />
           <main className="flex-1">{children}</main>
