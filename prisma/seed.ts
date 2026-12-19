@@ -4,7 +4,13 @@ import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 
 export async function seedDatabase() {
-  const ownerPassword = await hash("Yatharth@Owner1", 10);
+  const seedPassword = process.env.SEED_ADMIN_PASSWORD?.trim() ?? "";
+  if (seedPassword.length < 12) {
+    throw new Error(
+      "Set SEED_ADMIN_PASSWORD (at least 12 characters) before seeding. It becomes the owner's first password.",
+    );
+  }
+  const ownerPassword = await hash(seedPassword, 10);
 
   await prisma.websiteSyncQueueItem.deleteMany();
   await prisma.appSetting.deleteMany();
@@ -671,7 +677,7 @@ export async function seedDatabase() {
   await openLot("FG-PAV-BHAJI", "OPN-PAV-01", 60, add(-2), add(40));
 
   console.log("Seeded Yatharth Foods production template.");
-  console.log("Login: admin@yatharthafoods.in / Yatharth@Owner1 (change after first login)");
+  console.log("Login: admin@yatharthafoods.in with the password from SEED_ADMIN_PASSWORD (change it after first login)");
 }
 
 async function main() {

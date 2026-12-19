@@ -8,14 +8,14 @@ set -a
 source .env
 set +a
 
-# Patch base compose DATABASE_URL to use env password (not hardcoded yatharth:yatharth)
+# Patch base compose DATABASE_URL to use env password (not a hardcoded value)
 python3 - <<'PY'
 from pathlib import Path
 import re
 p = Path('docker-compose.yml')
 t = p.read_text()
 t = re.sub(
-    r'DATABASE_URL: postgresql://yatharth:yatharth@postgres:5432/yatharth_sync',
+    r'DATABASE_URL: postgresql://[^$\s:]+:[^$\s@]+@postgres:5432/yatharth_sync',
     'DATABASE_URL: postgresql://${POSTGRES_USER:-yatharth}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-yatharth_sync}',
     t,
 )

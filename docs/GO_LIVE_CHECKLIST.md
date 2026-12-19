@@ -38,7 +38,7 @@ Expect `95.135.254.73` (not `104.21.x`) and `{"ok":true}` from `https://api.yath
 
 1. New Vercel project, root `.`, domain `erp.yatharthafoods.in`.
 2. Neon Postgres, Vercel Blob, and Cloudflare R2 (product images) connected; all env vars set (see [DEPLOY.md](DEPLOY.md)).
-3. Deploy; run one-time seed via `/api/setup/seed`; remove `SETUP_SECRET`. Then `npx tsx scripts/backfill-product-images-r2.ts` so seeded pack photos load from R2.
+3. Deploy; set `SEED_ADMIN_PASSWORD`, run one-time seed via `/api/setup/seed`; remove `SETUP_SECRET` and `SEED_ADMIN_PASSWORD`. Then `npx tsx scripts/backfill-product-images-r2.ts` so seeded pack photos load from R2.
 4. `powershell -File scripts/Verify-ErpHealth.ps1`
 5. Sign in as Super Admin; **change** owner password.
 6. Create Admin / Staff users.

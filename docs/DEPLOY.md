@@ -90,6 +90,7 @@ R2_BACKUP_BUCKET=<backup bucket name>
 CRON_SECRET=<random>
 YATHARTH_DEPLOYMENT_ID=yatharth-erp-prod
 SETUP_SECRET=<random, remove after seeding>
+SEED_ADMIN_PASSWORD=<strong password, 12+ characters; owner\'s first login; remove after seeding>
 ```
 
 5. Deploy from GitHub
@@ -101,14 +102,14 @@ $secret = "<SETUP_SECRET>"
 Invoke-RestMethod -Method POST -Uri "https://erp.yatharthafoods.in/api/setup/seed" -Headers @{ Authorization = "Bearer $secret" }
 ```
 
-8. Remove `SETUP_SECRET` from Vercel env after seeding
+8. Remove `SETUP_SECRET` and `SEED_ADMIN_PASSWORD` from Vercel env after seeding
 9. Backfill seeded product photos into R2 (once, from a machine with `DATABASE_URL` and the four `R2_*` vars):
 
 ```powershell
 npx tsx scripts/backfill-product-images-r2.ts
 ```
 
-10. Sign in: `admin@yatharthafoods.in` / `Yatharth@Owner1` — **change password**
+10. Sign in: `admin@yatharthafoods.in` with the `SEED_ADMIN_PASSWORD` you set — **change password**
 11. Settings → Website sync → enable, API URL `https://api.yatharthafoods.in`, paste `SYNC_SECRET` → **Publish to website**
 
 Verify: `powershell -File scripts/Verify-ErpHealth.ps1`
