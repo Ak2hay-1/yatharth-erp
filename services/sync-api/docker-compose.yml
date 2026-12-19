@@ -4,7 +4,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-yatharth}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-yatharth}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-yatharth_sync}
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -25,16 +25,16 @@ services:
     ports:
       - "127.0.0.1:3001:3001"
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-yatharth}:${POSTGRES_PASSWORD:-yatharth}@postgres:5432/${POSTGRES_DB:-yatharth_sync}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-yatharth}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-yatharth_sync}
       PORT: "3001"
       HOST: 0.0.0.0
-      SYNC_SECRET: ${SYNC_SECRET:-change-me-in-production}
+      SYNC_SECRET: ${SYNC_SECRET:?Set SYNC_SECRET in .env}
       WEBSITE_ORIGIN: ${WEBSITE_ORIGIN:-http://localhost:3002}
       UPLOAD_DIR: /data/uploads
       VERCEL_REVALIDATE_URL: ${VERCEL_REVALIDATE_URL:-}
       REVALIDATE_WEBHOOK_SECRET: ${REVALIDATE_WEBHOOK_SECRET:-}
       POSTGRES_USER: ${POSTGRES_USER:-yatharth}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-yatharth}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-yatharth_sync}
     volumes:
       - uploads:/data/uploads

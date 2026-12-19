@@ -23,7 +23,7 @@ Open [http://localhost:3000](http://localhost:3000) and sign in.
 
 | Role | Email | Password |
 |---|---|---|
-| Owner (Super Admin) | admin@yatharthafoods.in | Yatharth@Owner1 |
+| Owner (Super Admin) | admin@yatharthafoods.in | the value of `SEED_ADMIN_PASSWORD` when you ran the seed |
 
 There is **no public registration**. Only the owner (Super Admin) can create accounts (Settings → Users). Change the seeded password after first login. Put your real GSTIN and bank details under **Settings**. FSSAI is seeded as `21526037002727`.
 
