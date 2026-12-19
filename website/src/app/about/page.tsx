@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import Image from "next/image";
 import Link from "next/link";
 import { fetchCompany } from "@/lib/api";
 import { CONTACT, SITE_NAME } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "About",
-  description: `About ${SITE_NAME} — frozen foods manufacturer in Chinchwad, Pune.`,
-  alternates: { canonical: "/about" },
+  ...pageMetadata({
+    title: "About Us: Frozen Food Manufacturer in Chinchwad, Pune",
+    description:
+      `${SITE_NAME} makes frozen burger patties, nuggets and ready foods at its FSSAI-compliant plant in Chinchwad, Pune, for HORECA outlets and distributors.`,
+    path: "/about",
+  }),
 };
 
 const PILLARS = [

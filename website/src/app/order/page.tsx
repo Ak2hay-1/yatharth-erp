@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { OrderReview } from "@/components/order-review";
 import { SITE_NAME } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Your order",
-  description: `Review your order and send it to ${SITE_NAME} via WhatsApp or enquiry.`,
-  alternates: { canonical: "/order" },
+  ...pageMetadata({
+    title: "Your order",
+    description:
+      `Review your order and send it to ${SITE_NAME} via WhatsApp or enquiry.`,
+    path: "/order",
+  }),
+  // A per-visitor cart page: keep it out of search results.
+  robots: { index: false, follow: true },
 };
 
 export default function OrderPage() {

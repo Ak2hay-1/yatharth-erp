@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { PrintButton } from "@/components/print-button";
 import { fetchPriceList, money } from "@/lib/api";
 import { SITE_NAME } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "E-Catalog — B2B price list",
-  description: `Current B2B packet rates for HORECA and distributors — ${SITE_NAME}.`,
-  alternates: { canonical: "/price-list" },
+  ...pageMetadata({
+    title: "B2B Price List for Frozen Patties and Nuggets (E-Catalog)",
+    description:
+      `Current per-packet B2B rates for frozen veg and chicken patties and nuggets, for restaurants, hotels, cafes and distributors. ${SITE_NAME}, Pune.`,
+    path: "/price-list",
+  }),
 };
 
 const CATALOG_POINTS = [

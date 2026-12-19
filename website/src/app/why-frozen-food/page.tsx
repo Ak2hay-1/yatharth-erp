@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { SITE_NAME } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Why buy frozen food",
-  description: `Benefits of frozen foods for HORECA — quality, convenience and cost savings from ${SITE_NAME}.`,
-  alternates: { canonical: "/why-frozen-food" },
+  ...pageMetadata({
+    title: "Why Restaurants Use Frozen Food: Benefits for HORECA",
+    description:
+      `How frozen patties and nuggets save prep time, keep taste consistent, cut waste and control food cost for restaurants, cafes and hotels. From ${SITE_NAME}.`,
+    path: "/why-frozen-food",
+  }),
 };
 
 const BENEFITS = [

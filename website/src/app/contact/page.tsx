@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { Suspense } from "react";
 import { ContactDetails, ContactForm } from "@/components/contact-form";
 import { fetchCompany } from "@/lib/api";
 import { CONTACT, SITE_NAME } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Contact",
-  description: `Contact ${SITE_NAME} for HORECA supply and distribution enquiries in Pune.`,
-  alternates: { canonical: "/contact" },
+  ...pageMetadata({
+    title: "Contact Us for HORECA Supply and Distribution in Pune",
+    description:
+      `Contact ${SITE_NAME} for frozen patty and nugget supply, samples and distributor enquiries across Pune, Pimpri-Chinchwad, Mumbai and Maharashtra.`,
+    path: "/contact",
+  }),
 };
 
 export default async function ContactPage() {

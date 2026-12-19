@@ -1,13 +1,24 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import Image from "next/image";
 import Link from "next/link";
 import { CategoryGrid } from "@/components/category-grid";
 import { ProductCard } from "@/components/product-card";
 import { fetchProducts } from "@/lib/api";
 import { AUDIENCES, PARTNER_OFFERS, TRUST_POINTS, WHY_CHOOSE } from "@/lib/catalog";
+import { SITE_NAME } from "@/lib/site";
 
 // The layout sets no canonical, so each page declares its own (a root one is inherited by every page).
-export const metadata: Metadata = { alternates: { canonical: "/" } };
+// pageMetadata also gives the page its own Open Graph tags.
+export const metadata: Metadata = {
+  ...pageMetadata({
+    absoluteTitle: true,
+    title: `Frozen Burger Patties & Nuggets Supplier in Pune | ${SITE_NAME}`,
+    description:
+      "Frozen veg and chicken burger patties, nuggets and cheese balls for restaurants, cafes, hotels, QSR chains and distributors. Made in Chinchwad, Pune, at B2B rates.",
+    path: "/",
+  }),
+};
 
 export default async function HomePage() {
   const products = await fetchProducts();
