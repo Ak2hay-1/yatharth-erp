@@ -1,7 +1,7 @@
 name: yatharth_erp
-description: "Yatharth ERP for Android: the full Yatharth Foods ERP in a phone app."
+description: "Yatharth ERP for Android: native phone screens for the Yatharth Foods ERP."
 publish_to: "none"
-version: 1.0.0+1
+version: 2.0.0+1
 
 environment:
   sdk: ^3.13.0
@@ -11,8 +11,8 @@ dependencies:
   flutter:
     sdk: flutter
   material_ui: ^1.14.0
-  webview_flutter: ^4.14.1
-  webview_flutter_android: ^4.14.1
+  http: ^1.5.0
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:
@@ -22,4 +22,3 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
-    - assets/yatharth-bridge.js
