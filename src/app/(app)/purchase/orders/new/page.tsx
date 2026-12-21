@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
 import { MANAGEMENT, OPS, can } from "@/lib/permissions";
 import { toInputDate } from "@/lib/utils";
+import { PURCHASABLE_TYPES } from "@/lib/divisions";
 
 export default async function NewPOPage() {
   const user = await requireRole(OPS);
@@ -18,7 +19,7 @@ export default async function NewPOPage() {
       orderBy: { name: "asc" },
     }),
     prisma.item.findMany({
-      where: { isActive: true, type: { in: ["RAW", "PACKING"] } },
+      where: { isActive: true, type: { in: PURCHASABLE_TYPES } },
       orderBy: { name: "asc" },
     }),
   ]);

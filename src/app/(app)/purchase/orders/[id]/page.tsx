@@ -13,6 +13,7 @@ import {
 import { formatDate, money, qty, toInputDate } from "@/lib/utils";
 import { requireUser } from "@/lib/session";
 import { MANAGEMENT, can } from "@/lib/permissions";
+import { PURCHASABLE_TYPES } from "@/lib/divisions";
 
 export default async function PODetailPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
@@ -31,7 +32,7 @@ export default async function PODetailPage({ params }: { params: Promise<{ id: s
           orderBy: { name: "asc" },
         }),
         prisma.item.findMany({
-          where: { isActive: true, type: { in: ["RAW", "PACKING"] } },
+          where: { isActive: true, type: { in: PURCHASABLE_TYPES } },
           orderBy: { name: "asc" },
         }),
       ])

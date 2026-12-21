@@ -57,7 +57,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
         items: [
           "Enter your email and password on the Sign in screen.",
           "You land on the Dashboard.",
-          "Use Sign out at the bottom of the left sidebar when you finish.",
+          "Use Sign out in your name menu at the top right when you finish.",
         ],
       },
       {
@@ -112,15 +112,21 @@ export const MANUAL_SECTIONS: ManualSection[] = [
         type: "table",
         headers: ["Group", "Items", "Meaning"],
         rows: [
-          ["Home", "Dashboard, Help", "Today’s picture and this manual"],
-          ["Buy", "Purchase orders, Goods receipt, Supplier bills", "Order → receive → bill"],
-          ["Make", "Stock, Batches, Movements, Production, Prod. batches", "What you have and what you made"],
-          ["Sell", "Sales orders, Samples & trials, Counter sale, Invoices", "Orders and GST bills"],
+          ["Overview", "Dashboard, Help", "Today’s picture and this manual"],
+          [
+            "Patty manufacturing",
+            "Brands overview, one entry per patty brand, Work orders, Production batches, Recipes",
+            "Our own patty brands and the plant work that makes them",
+          ],
+          ["Distributorship", "Brands overview, one entry per distributed brand", "Brands we buy from a principal and resell"],
+          ["Sales", "Sales orders, Samples & trials, Counter sale, Invoices", "Orders and GST bills"],
+          ["Purchase", "Purchase orders, Goods receipt, Supplier bills", "Order → receive → bill"],
+          ["Inventory", "Stock, Batches, Movements", "What you have and where it moved"],
           ["Money", "Payments, Reports", "Cash in/out and registers"],
           ["Quality", "Complaints, SOPs, Documents", "Feedback and plant files"],
           [
             "Masters",
-            "Items, Parties, Recipes, Product costing, Labelling, Product images, Website catalog",
+            "Items, Parties, Product costing, Labelling, Product images, Website catalog",
             "Setup lists and public catalogue",
           ],
           ["Setup", "Settings", "Company, users, website sync (Super Admin)"],
@@ -128,7 +134,30 @@ export const MANUAL_SECTIONS: ManualSection[] = [
       },
       {
         type: "p",
-        text: "Use the search box at the top of the sidebar (Invoice, party, SKU) to find a customer, supplier, invoice number, or item code quickly. Collapse the sidebar with the chevron if links are hard to reach at high zoom.",
+        text: "The bar at the top of every page has search (invoice, party, SKU), a light/dark switch, the alerts bell (expired or expiring lots, open complaints), the + New button for quick entries, and your name menu with Sign out. Collapse the sidebar with the « button if links are hard to reach at high zoom.",
+      },
+    ],
+  },
+  {
+    id: "brands",
+    title: "3a. Brands: patty manufacturing and distributorship",
+    blocks: [
+      {
+        type: "p",
+        text: "The business has two sides. Patty manufacturing is the patties we make under our own brands. The distributorship is brands we buy from a principal (the brand owner or its supplier) and resell. Each side has its own brands, and each brand is a sub category with its own page and menu entry.",
+      },
+      {
+        type: "ol",
+        items: [
+          "Open Patty manufacturing → Brands overview (or Distributorship → Brands overview). Admins add a brand at the bottom of that page; for a distributed brand, pick its principal from your suppliers.",
+          "Open the brand and press “New item in this brand”, or open an existing item in Masters → Items and pick its Brand.",
+          "Patties we make are Finished goods with a patty manufacturing brand. Distributed products are Traded goods with a distributorship brand. Traded goods can be bought on purchase orders and sold on orders, invoices and the counter, without a recipe.",
+          "Each brand page shows its items with stock and margin, this month’s sales, production (our brands) or purchases from the principal (distributed brands), and recent activity.",
+        ],
+      },
+      {
+        type: "tip",
+        text: "The Brands overview lists items that have no brand yet. Use “Show those items” to sort them.",
       },
     ],
   },

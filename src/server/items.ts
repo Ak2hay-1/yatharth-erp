@@ -8,6 +8,33 @@ import { MANAGEMENT } from "@/lib/permissions";
 import { parseNum, requiredString } from "@/lib/utils";
 import { enqueueWebsiteSync } from "@/lib/website-sync";
 import { runAction } from "@/lib/run-action";
+import { DIVISIONS, divisionForItemType } from "@/lib/divisions";
+
+/** brandId from the form: undefined when the form has no brand picker (quick-create), null for "No brand". */
+function brandIdFrom(formData: FormData) {
+  if (!formData.has("brandId")) return undefined;
+  const v = String(formData.get("brandId") ?? "").trim();
+  return v || null;
+}
+
+async function checkBrand(type: ItemType, brandId: string | null | undefined) {
+  if (!brandId) return;
+  const brand = await prisma.brand.findUnique({ where: { id: brandId }, select: { division: true, name: true } });
+  if (!brand) throw new Error("That brand no longer exists.");
+  const needed = divisionForItemType(type);
+  if (brand.division !== needed) {
+    throw new Error(
+      type === "TRADED"
+        ? `“${brand.name}” is a patty manufacturing brand. Traded goods need a ${DIVISIONS.DISTRIBUTION.title.toLowerCase()} brand.`
+        : `“${brand.name}” is a distributorship brand. Pick a patty manufacturing brand, or set the type to Traded goods.`,
+    );
+  }
+}
+
+function revalidateBrandPages() {
+  revalidatePath("/patty", "layout");
+  revalidatePath("/distribution", "layout");
+}
 
 function itemData(formData: FormData) {
   return {
@@ -34,6 +61,7 @@ function itemData(formData: FormData) {
     gateAcceptance: formData.get("gateAcceptance") === "on",
     gateRepeat: formData.get("gateRepeat") === "on",
     isActive: formData.get("activeFlag") === "1" ? formData.get("isActive") === "true" : true,
+    brandId: brandIdFrom(formData),
   };
 }
 
@@ -41,10 +69,12 @@ export async function createItem(formData: FormData) {
   return runAction(async () => {
   await requireRole(MANAGEMENT);
   const data = itemData(formData);
+  await checkBrand(data.type, data.brandId);
   await prisma.item.create({ data });
   if (data.type === "FINISHED") void enqueueWebsiteSync("products");
   revalidatePath("/masters/items");
   revalidatePath("/masters/website-catalog");
+  revalidateBrandPages();
   return { redirectTo: "/masters/items" };
   });
 }
@@ -54,6 +84,7 @@ export async function createItemQuick(formData: FormData) {
   return runAction(async () => {
   await requireRole(MANAGEMENT);
   const data = itemData(formData);
+  await checkBrand(data.type, data.brandId);
   const item = await prisma.item.create({ data });
   if (data.type === "FINISHED") void enqueueWebsiteSync("products");
   revalidatePath("/masters/items");
@@ -75,6 +106,15 @@ export async function updateItem(id: string, formData: FormData) {
   return runAction(async () => {
   await requireRole(MANAGEMENT);
   const data = itemData(formData);
+  await checkBrand(data.type, data.brandId);
+  if (data.brandId === undefined) {
+    // Quick forms without a brand picker: keep the brand only if it still fits the type.
+    const current = await prisma.item.findUnique({ where: { id }, select: { brandId: true } });
+    if (current?.brandId) {
+      const brand = await prisma.brand.findUnique({ where: { id: current.brandId }, select: { division: true } });
+      if (brand && brand.division !== divisionForItemType(data.type)) data.brandId = null;
+    }
+  }
   await prisma.item.update({ where: { id }, data });
   if (data.type === "FINISHED") {
     void enqueueWebsiteSync("products");
@@ -83,6 +123,7 @@ export async function updateItem(id: string, formData: FormData) {
   revalidatePath("/masters/items");
   revalidatePath("/masters/website-catalog");
   revalidatePath(`/masters/website-catalog/${id}`);
+  revalidateBrandPages();
   return { redirectTo: "/masters/items" };
   });
 }
@@ -96,6 +137,7 @@ export async function setItemActive(id: string, active: boolean) {
     revalidatePath("/masters/items");
     revalidatePath("/masters/website-catalog");
     revalidatePath(`/masters/website-catalog/${id}`);
+    revalidateBrandPages();
   });
 }
 

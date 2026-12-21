@@ -9,13 +9,23 @@ import { ListPager, SortLink } from "@/components/list-pager";
 import { parseListQuery } from "@/lib/filters";
 import { DEFAULT_PAGE_SIZE, pageSkip, parsePage, parseSortDir, parseSortKey } from "@/lib/list-page";
 import { labelOf, PACK_TYPES, PRODUCT_LANES, SKU_TIERS } from "@/lib/labels";
+import { ITEM_TYPES } from "@/lib/divisions";
+import type { ItemType } from "@prisma/client";
 
 const SORT_KEYS = ["sku", "name", "type", "gstRate", "sellingPrice"] as const;
 
 export default async function ItemsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; page?: string; sort?: string; dir?: string; inactive?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    page?: string;
+    sort?: string;
+    dir?: string;
+    inactive?: string;
+    type?: string;
+    brand?: string;
+  }>;
 }) {
   const user = await requireUser();
   const canManage = can(user.role, MANAGEMENT);
@@ -25,9 +35,21 @@ export default async function ItemsPage({
   const sort = parseSortKey(sp.sort, SORT_KEYS, "name");
   const dir = parseSortDir(sp.dir === "desc" ? "desc" : sp.sort ? sp.dir : "asc");
   const includeInactive = sp.inactive === "1";
-  const query = { q, sort, dir, page: String(page), inactive: includeInactive ? "1" : undefined };
+  const type = ITEM_TYPES.some((t) => t.value === sp.type) ? (sp.type as ItemType) : undefined;
+  const brand = sp.brand === "none" ? "none" : sp.brand?.trim() || undefined;
+  const query = {
+    q,
+    sort,
+    dir,
+    page: String(page),
+    inactive: includeInactive ? "1" : undefined,
+    type,
+    brand,
+  };
   const where: Prisma.ItemWhereInput = {
     ...(includeInactive ? {} : { isActive: true }),
+    ...(type ? { type } : {}),
+    ...(brand === "none" ? { brandId: null } : brand ? { brandId: brand } : {}),
     ...(q
       ? {
           OR: [{ sku: { contains: q } }, { name: { contains: q } }, { hsn: { contains: q } }],
@@ -40,6 +62,7 @@ export default async function ItemsPage({
     prisma.item.count({ where }),
     prisma.item.findMany({
       where,
+      include: { brand: { select: { name: true } } },
       orderBy: sort === "name" ? [{ type: "asc" }, { name: dir }] : orderBy,
       skip: pageSkip(page),
       take: DEFAULT_PAGE_SIZE,
@@ -50,7 +73,13 @@ export default async function ItemsPage({
     <div>
       <PageHeader
         title="Items"
-        subtitle="Raw materials, packing and finished SKUs. Hero / core / custom for finished goods."
+        subtitle={
+          type || brand
+            ? `Filtered${type ? ` to ${ITEM_TYPES.find((t) => t.value === type)?.label.toLowerCase()}` : ""}${
+                brand === "none" ? " with no brand" : brand ? " to one brand" : ""
+              }.`
+            : "Raw materials, packing, finished and traded SKUs, with their brand."
+        }
         actions={canManage ? <LinkButton href="/masters/items/new">New item</LinkButton> : undefined}
       />
       <Card className="p-2">
@@ -77,6 +106,7 @@ export default async function ItemsPage({
                       Type
                     </SortLink>
                   </Th>
+                  <Th>Brand</Th>
                   <Th>Lane</Th>
                   <Th>Tier</Th>
                   <Th>Pack</Th>
@@ -120,6 +150,7 @@ export default async function ItemsPage({
                     <Td>
                       <Badge>{item.type}</Badge>
                     </Td>
+                    <Td>{item.brand?.name ?? "—"}</Td>
                     <Td>{labelOf(PRODUCT_LANES, item.lane)}</Td>
                     <Td>{labelOf(SKU_TIERS, item.tier)}</Td>
                     <Td>{item.packSize || labelOf(PACK_TYPES, item.packType)}</Td>
