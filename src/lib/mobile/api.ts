@@ -60,8 +60,9 @@ export async function handle(fn: () => Promise<Response>): Promise<Response> {
 export function actionResult(result: unknown, extra: Record<string, unknown> = {}) {
   if (isActionError(result)) return json({ error: result.error }, 400);
   if (isActionRedirect(result)) {
-    const id = result.redirectTo.split("/").filter(Boolean).pop();
-    return json({ ok: true, id, ...extra });
+    // The web redirects to the new or changed record, e.g. /sales/invoices/{id}.
+    const id = result.redirectTo.split("?")[0].split("/").filter(Boolean).pop();
+    return json({ ok: true, ...extra, id, redirectTo: result.redirectTo });
   }
   return json({ ok: true, ...extra });
 }
