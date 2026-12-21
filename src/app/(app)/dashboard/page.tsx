@@ -47,7 +47,7 @@ export default async function DashboardPage() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="font-display text-4xl font-bold tracking-tight text-ink">Welcome, {firstName} 👋</h1>
+        <h1 className="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">Welcome, {firstName} 👋</h1>
         <p className="mt-1 text-muted">Here&apos;s what&apos;s happening in your plant and distributorship.</p>
       </div>
 

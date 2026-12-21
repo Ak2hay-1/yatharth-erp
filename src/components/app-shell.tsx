@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Role } from "@prisma/client";
 import {
   ArrowLeftRight,
@@ -23,6 +23,7 @@ import {
   Layers,
   LayoutDashboard,
   LogOut,
+  Menu,
   MessageSquareWarning,
   Moon,
   Package,
@@ -38,6 +39,7 @@ import {
   Users,
   Wallet,
   Wheat,
+  X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { EscapeBackButton } from "@/components/escape-back";
@@ -183,6 +185,40 @@ const QUICK_NEW: { href: string; label: string; roles: Role[] }[] = [
 
 const COLLAPSE_KEY = "yatharth-sidebar-collapsed";
 const THEME_KEY = "yatharth-theme";
+const PREFS_EVENT = "yatharth-prefs";
+
+/** Subscribe to our own preference changes (this tab) and storage changes (other tabs). */
+function subscribePrefs(onChange: () => void) {
+  window.addEventListener(PREFS_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(PREFS_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+function readFlag(key: string, on: string) {
+  try {
+    return window.localStorage.getItem(key) === on;
+  } catch {
+    return false;
+  }
+}
+
+function writeFlag(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    /* ignore */
+  }
+  window.dispatchEvent(new Event(PREFS_EVENT));
+}
+
+function subscribeDesktop(onChange: () => void) {
+  const mq = window.matchMedia("(min-width: 1024px)");
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -251,46 +287,55 @@ function Dropdown({
 }
 
 const iconButton =
-  "grid size-10 place-items-center rounded-full text-ink transition hover:bg-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-saffron/40";
+  "grid size-11 place-items-center rounded-full text-ink transition hover:bg-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-saffron/40";
 
-const menuRow = "flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink hover:bg-soft";
+const menuRow = "flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink hover:bg-soft";
 
 function TopBar({
   user,
   alerts,
+  onMenu,
 }: {
   user: { name: string; email: string; role: Role };
   alerts: ShellAlert[];
+  onMenu: () => void;
 }) {
   const [searchOpen, setSearchOpen] = useState(false);
-  const [dark, setDark] = useState(false);
+  const dark = useSyncExternalStore(
+    subscribePrefs,
+    () => document.documentElement.classList.contains("dark"),
+    () => false,
+  );
   const searchRef = useRef<HTMLInputElement>(null);
   const live = alerts.filter((a) => a.count > 0);
   const alertCount = live.reduce((s, a) => s + a.count, 0);
   const quick = QUICK_NEW.filter((q) => can(user.role, q.roles));
 
   useEffect(() => {
-    setDark(document.documentElement.classList.contains("dark"));
-  }, []);
-  useEffect(() => {
     if (searchOpen) searchRef.current?.focus();
   }, [searchOpen]);
 
   function toggleTheme() {
     const next = !dark;
-    setDark(next);
     document.documentElement.classList.toggle("dark", next);
-    try {
-      window.localStorage.setItem(THEME_KEY, next ? "dark" : "light");
-    } catch {
-      /* ignore */
-    }
+    writeFlag(THEME_KEY, next ? "dark" : "light");
   }
 
   return (
-    <div className="no-print sticky top-0 z-30 -mx-8 mb-4 flex items-center justify-between gap-4 bg-bg/85 px-8 py-4 backdrop-blur">
-      <EscapeBackButton className="rounded-full border border-line bg-card px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted hover:bg-soft hover:text-ink" />
-      <div className="flex items-center gap-3">
+    <div className="no-print sticky top-0 z-30 -mx-4 mb-4 flex items-center justify-between gap-2 bg-bg/85 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:gap-4 lg:px-8 lg:pb-4 lg:pt-4">
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onMenu}
+          className={cn(iconButton, "border border-line bg-card lg:hidden")}
+          aria-label="Open menu"
+          title="Menu"
+        >
+          <Menu size={20} />
+        </button>
+        <EscapeBackButton className="hidden rounded-full border border-line bg-card px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted hover:bg-soft hover:text-ink lg:inline-block" />
+      </div>
+      <div className="flex min-w-0 items-center gap-2 lg:gap-3">
         <div className="flex items-center gap-1 rounded-full border border-line bg-card p-1">
           {searchOpen ? (
             <form action="/search" className="relative">
@@ -309,7 +354,7 @@ function TopBar({
                     setSearchOpen(false);
                   }
                 }}
-                className="w-56 rounded-full bg-soft py-2 pl-9 pr-3 text-sm text-ink outline-none placeholder:text-muted"
+                className="w-40 rounded-full bg-soft py-2.5 pl-9 pr-3 text-base text-ink outline-none placeholder:text-muted sm:w-56 sm:text-sm"
               />
             </form>
           ) : (
@@ -362,8 +407,8 @@ function TopBar({
             label="Create new"
             width="w-56"
             button={
-              <span className="inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-card hover:opacity-90">
-                <Plus size={16} /> New
+              <span className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-3.5 text-sm font-semibold text-card hover:opacity-90 sm:px-5">
+                <Plus size={16} /> <span className="hidden sm:inline">New</span>
               </span>
             }
           >
@@ -380,8 +425,8 @@ function TopBar({
           label="Account"
           width="w-60"
           button={
-            <span className="flex items-center gap-3 rounded-full border border-line bg-card py-1 pl-1 pr-4 text-left hover:bg-soft">
-              <span className="grid size-9 place-items-center rounded-full bg-tint-lavender text-xs font-bold text-accent-lavender">
+            <span className="flex items-center gap-3 rounded-full border border-line bg-card p-1 text-left hover:bg-soft sm:pr-4">
+              <span className="grid size-10 place-items-center rounded-full bg-tint-lavender text-xs font-bold text-accent-lavender">
                 {initials(user.name || user.email)}
               </span>
               <span className="hidden leading-tight sm:block">
@@ -443,37 +488,54 @@ export function AppShell({
     return filtered.length > 0 ? filtered : all;
   }, [user.role, brands]);
   const [closed, setClosed] = useState<Record<string, boolean>>({});
-  const [collapsed, setCollapsed] = useState(false);
+  const collapsedPref = useSyncExternalStore(subscribePrefs, () => readFlag(COLLAPSE_KEY, "1"), () => false);
+  const desktop = useSyncExternalStore(
+    subscribeDesktop,
+    () => window.matchMedia("(min-width: 1024px)").matches,
+    () => true,
+  );
+  // The drawer remembers the page it was opened on, so it closes by itself after navigating.
+  const [drawerPath, setDrawerPath] = useState<string | null>(null);
+  const drawerOpen = !desktop && drawerPath === pathname;
+  const closeDrawer = () => setDrawerPath(null);
+  // The icon-only rail is a desktop option; the phone drawer always shows labels.
+  const collapsed = collapsedPref && desktop;
 
   useEffect(() => {
-    try {
-      setCollapsed(window.localStorage.getItem(COLLAPSE_KEY) === "1");
-    } catch {
-      /* ignore */
+    if (!drawerOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setDrawerPath(null);
+      }
     }
-  }, []);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [drawerOpen]);
 
   function toggleCollapsed() {
-    setCollapsed((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0");
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
+    if (!desktop) {
+      closeDrawer();
+      return;
+    }
+    writeFlag(COLLAPSE_KEY, collapsedPref ? "0" : "1");
   }
 
   const showCompany = companyName && companyName !== `${BRAND_NAME} ${BRAND_TAGLINE}`;
 
   return (
     <div className="min-h-screen bg-bg">
+      {drawerOpen ? (
+        <div className="fixed inset-0 z-40 bg-ink/40 lg:hidden" aria-hidden="true" onClick={closeDrawer} />
+      ) : null}
       <aside
         className={cn(
-          "fixed inset-y-3 left-3 z-20 flex flex-col rounded-3xl border border-line bg-card transition-[width] duration-200",
-          collapsed ? "w-20" : "w-72",
+          "no-print fixed inset-y-0 left-0 z-50 flex w-[min(18rem,85vw)] flex-col rounded-r-3xl border border-line bg-card pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] transition-[transform,width] duration-200",
+          "lg:inset-y-3 lg:left-3 lg:z-20 lg:translate-x-0 lg:rounded-3xl lg:pb-0 lg:pt-0",
+          drawerOpen ? "translate-x-0 shadow-2xl" : "-translate-x-[110%]",
+          collapsed ? "lg:w-20" : "lg:w-72",
         )}
+        aria-label="Main menu"
       >
         <div className={cn("flex items-center gap-2 pb-2 pt-5", collapsed ? "flex-col px-2" : "px-5")}>
           <div className={cn("min-w-0", collapsed ? "" : "flex-1")}>
@@ -489,11 +551,11 @@ export function AppShell({
           <button
             type="button"
             onClick={toggleCollapsed}
-            className="grid size-8 shrink-0 place-items-center rounded-full text-muted hover:bg-soft hover:text-ink"
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={collapsed ? "Expand menu" : "Collapse menu"}
+            className="grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-soft hover:text-ink lg:size-8"
+            aria-label={!desktop ? "Close menu" : collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={!desktop ? "Close menu" : collapsed ? "Expand menu" : "Collapse menu"}
           >
-            {collapsed ? <ChevronsRight size={18} /> : <ChevronsLeft size={18} />}
+            {!desktop ? <X size={20} /> : collapsed ? <ChevronsRight size={18} /> : <ChevronsLeft size={18} />}
           </button>
         </div>
         <nav className="flex-1 overflow-y-auto px-3 pb-4">
@@ -530,8 +592,8 @@ export function AppShell({
                             collapsed
                               ? "justify-center px-2 py-3"
                               : item.sub
-                                ? "ml-6 gap-2.5 px-3 py-2 text-[13px]"
-                                : "gap-3 px-4 py-2.5 text-sm",
+                                ? "ml-6 min-h-10 gap-2.5 px-3 py-2 text-[13px] lg:min-h-0"
+                                : "min-h-11 gap-3 px-4 py-2.5 text-sm lg:min-h-0",
                             active
                               ? "bg-sprout font-semibold text-[#23262c]"
                               : item.sub
@@ -552,11 +614,11 @@ export function AppShell({
       </aside>
       <main
         className={cn(
-          "min-h-screen px-8 pb-10 transition-[margin] duration-200",
-          collapsed ? "ml-[6.5rem]" : "ml-[19.5rem]",
+          "min-h-screen px-4 pb-[max(2.5rem,env(safe-area-inset-bottom))] transition-[margin] duration-200 sm:px-6 lg:px-8",
+          collapsed ? "lg:ml-[6.5rem]" : "lg:ml-[19.5rem]",
         )}
       >
-        <TopBar user={user} alerts={alerts} />
+        <TopBar user={user} alerts={alerts} onMenu={() => setDrawerPath(pathname)} />
         {children}
       </main>
     </div>
