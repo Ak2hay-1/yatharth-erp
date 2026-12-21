@@ -1,6 +1,6 @@
 import type { DocStatus, Prisma, Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { ALL_ROLES, FINANCE, MANAGEMENT, OPS, SUPER_ADMIN_ONLY } from "@/lib/permissions";
+import { ALL_ROLES, FINANCE, OPS, SUPER_ADMIN_ONLY } from "@/lib/permissions";
 import { customerOutstanding } from "@/server/credit";
 
 /**
@@ -14,7 +14,7 @@ export type ListQuery = { q: string; status: string; filter: string; page: numbe
 type Resource = {
   roles: Role[];
   list?: (q: ListQuery) => Promise<{ total: number; rows: unknown[] }>;
-  detail?: (id: string) => Promise<unknown>;
+  detail?: (id: string, role: Role) => Promise<unknown>;
 };
 
 const STATUSES: DocStatus[] = ["DRAFT", "CONFIRMED", "COMPLETED", "CANCELLED"];
@@ -269,7 +269,8 @@ export const RESOURCES: Record<string, Resource> = {
       }),
   },
   recipes: {
-    roles: MANAGEMENT,
+    // Staff pick recipes for work orders on the web too; editing stays with management (actions).
+    roles: OPS,
     list: (q) => {
       const where: Prisma.RecipeWhereInput = q.q ? { OR: [{ name: ci(q.q) }, { finishedItem: { name: ci(q.q) } }] } : {};
       return paged(
@@ -467,16 +468,34 @@ export const RESOURCES: Record<string, Resource> = {
         }),
       );
     },
-    detail: (id) =>
-      prisma.item.findUnique({
+    detail: async (id, role) => {
+      const item = await prisma.item.findUnique({
         where: { id },
         include: {
           brand: { select: { id: true, name: true, division: true } },
           recipeOutput: { select: { id: true, name: true } },
-          label: { select: { id: true, updatedAt: true } },
+          label: { include: { ingredientLines: { orderBy: { sortOrder: "asc" } } } },
           _count: { select: { productAssets: true, costAttachments: true } },
         },
-      }),
+      });
+      if (!item || FINANCE.includes(role)) return item;
+      // Product costing is a finance page on the web: keep cost and margin figures from staff.
+      const hidden = [
+        "mfgCost",
+        "usp",
+        "rateB2b",
+        "rateWholesale",
+        "rateDistributor",
+        "rateMrp",
+        "overrideB2bPct",
+        "overrideWholesalePct",
+        "overrideDistributorPct",
+        "overrideMrpPct",
+        "mfgCostSource",
+        "mfgCostUpdatedAt",
+      ];
+      return Object.fromEntries(Object.entries(item).filter(([key]) => !hidden.includes(key)));
+    },
   },
   parties: {
     roles: ALL_ROLES,

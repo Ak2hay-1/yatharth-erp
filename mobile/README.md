@@ -6,15 +6,22 @@ through a JSON API at `/api/mobile/v1`. Staff sign in with their usual ERP
 email and password; the app keeps them signed in with a token stored in the
 Android Keystore, and every screen follows the same role rules as the web ERP.
 
-Screens in this version:
+Every section of the web ERP is in the app, grouped like the web sidebar and
+shown by role (Staff, Admin, Super Admin):
 
-- **Sign in**
-- **Home:** today's sales and production, expired stock, lots expiring in 7 and 30 days, low stock.
-- **Sales orders:** list with search and status filter, order detail (call or WhatsApp the customer), confirm drafts, new draft order with customer and item pickers.
-- **Stock:** stock on hand per item with search, type and low-stock filters; lots per item with expiry.
-- **More:** account, open the web ERP, sign out.
+- **Home:** today's sales and production, expired and expiring lots, low stock; search; quick create.
+- **Manufacturing:** brands, work orders (start, record batch/BMR, reverse, cancel), production batches, recipes.
+- **Distribution:** brands with principals.
+- **Sales:** sales orders (edit, confirm, invoice, repeat, cancel), samples and trials with feedback, counter sale, invoices (confirm, edit draft, dispatch checklist, cancel).
+- **Purchase:** purchase orders, goods receipt with lot/mfg/expiry, supplier bills.
+- **Inventory:** stock with lots, batches, movements, stock adjustment and waste.
+- **Money:** payments in and out with allocation to invoices/bills, reports and KPIs with CSV downloads.
+- **Quality:** complaints with camera photos and RCA pack, SOPs, documents with file upload, monthly focus.
+- **Masters:** items (with costing and FSSAI label), parties (call/WhatsApp, outstanding), website catalog.
+- **Setup:** company settings, costing markups, users.
+- **Help:** the same user manual as the web.
 
-Planned next: counter sale, invoices (share PDF), production, purchase, payments, customers and complaints with camera photos.
+Still on the web only: product image uploads and SOP/recipe translations.
 
 App id: `in.yatharthafoods.erp`.
 
@@ -22,18 +29,20 @@ App id: `in.yatharthafoods.erp`.
 
 Routes live in `src/app/api/mobile/v1/` and helpers in `src/lib/mobile/`.
 
-| Method | Path | Who | What |
-|---|---|---|---|
-| POST | `/auth/login` | anyone | email + password → 30-day token |
-| GET | `/me` | signed in | user, role, what the role can do |
-| GET | `/dashboard` | all roles | today's figures, low stock, expiring lots |
-| GET | `/stock?q=&type=&low=1` | ops | stock on hand per item |
-| GET | `/stock/{itemId}` | ops | one item's lots |
-| GET | `/items?q=` | ops | sellable items for order lines |
-| GET | `/customers?q=` | ops | active customers |
-| GET/POST | `/sales/orders` | ops | list (`q`, `status`, `page`) / create draft |
-| GET | `/sales/orders/{id}` | ops | order detail |
-| POST | `/sales/orders/{id}/confirm` | ops | confirm a draft (FEFO and credit checks) |
+| Method | Path | What |
+|---|---|---|
+| POST | `/auth/login` | email + password → 30-day token |
+| GET | `/me`, `/dashboard`, `/meta`, `/reports`, `/help`, `/search?q=` | user, home figures, form options, KPIs, manual, search |
+| GET | `/r/{resource}?q=&status=&filter=&page=` | any list (salesOrders, invoices, purchaseOrders, grns, supplierBills, workOrders, productionBatches, recipes, batches, stockMoves, payments, complaints, documents, items, parties, brands, users, openDocs) |
+| GET | `/r/{resource}/{id}` | one record with its lines |
+| POST | `/actions/{name}` | run a web server action: JSON `{id?, active?, fields}` or multipart with files |
+| GET | `/files/{kind}/{id}` | document, complaint-attachment, rca-pack, cost-attachment, report/{kind} |
+| GET/POST | `/stock`, `/items`, `/customers`, `/sales/orders…` | first-version routes, still used by Stock |
+
+Each list names the roles that may read it (`src/lib/mobile/resources.ts`), and
+every action runs the web's own server action, which checks the role itself
+(`src/lib/mobile/actions.ts`, an explicit allow-list). Sign-in, sign-out and
+website-sync secrets are not exposed.
 
 The token is an HS256 JWT signed with a key derived from `AUTH_SECRET`
 (no extra secret, no database change). Role and active flag are re-read on
@@ -71,7 +80,9 @@ Play Store, create an upload keystore and add these repository secrets:
 ## Layout
 
 - `lib/api/` – API client and sign-in session.
-- `lib/screens/` – one file per screen.
+- `lib/kit/` – shared building blocks: paged lists, record pages, forms, pickers, actions, files.
+- `lib/modules/` – one file per ERP area (sales, production, purchase, inventory, money, quality, masters).
+- `lib/screens/` – sign-in, home shell, dashboard, stock, menu.
 - `lib/widgets/`, `lib/util/` – shared widgets and Indian number/date formatting.
 - `android-overlay/` – the app's own Android files (MainActivity.kt opens call/WhatsApp/web links; manifest, icons, themes).
 - `tool/make_assets.py` – regenerates icons and logos from `../media/logo.png`.

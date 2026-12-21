@@ -107,10 +107,17 @@ export const ACTIONS: Record<string, Entry> = {
   toggleUserActive: byId(auth.toggleUserActive),
 };
 
-/** JSON body -> FormData the way the web forms send it: true -> "on", objects -> JSON. */
+/**
+ * JSON body -> FormData the way the web forms send it: true -> "on", objects -> JSON,
+ * and a key ending in "[]" (e.g. "ingName[]") -> one entry per array value, like repeated inputs.
+ */
 export function toFormData(fields: Record<string, unknown> | undefined): FormData {
   const fd = new FormData();
   for (const [key, value] of Object.entries(fields ?? {})) {
+    if (key.endsWith("[]") && Array.isArray(value)) {
+      for (const v of value) fd.append(key.slice(0, -2), v == null ? "" : String(v));
+      continue;
+    }
     if (value === null || value === undefined || value === false) continue;
     if (value === true) fd.set(key, "on");
     else if (typeof value === "object") fd.set(key, JSON.stringify(value));

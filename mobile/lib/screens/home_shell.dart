@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'dashboard_screen.dart';
 import 'more_screen.dart';
-import 'sales_orders_screen.dart';
+import '../modules/sales.dart';
 import 'stock_screen.dart';
 
 /// Bottom navigation: Home, Sales, Stock, More.
@@ -28,7 +28,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final pages = [
       DashboardScreen(onOpenStock: () => _go(2), onOpenSales: () => _go(1)),
-      const SalesOrdersScreen(),
+      const SalesOrdersList(),
       const StockScreen(),
       const MoreScreen(),
     ];
@@ -50,7 +50,7 @@ class _HomeShellState extends State<HomeShell> {
             NavigationDestination(
                 icon: Icon(Icons.shopping_cart_outlined), selectedIcon: Icon(Icons.shopping_cart), label: 'Sales'),
             NavigationDestination(icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2), label: 'Stock'),
-            NavigationDestination(icon: Icon(Icons.menu), label: 'More'),
+            NavigationDestination(icon: Icon(Icons.menu), label: 'Menu'),
           ],
         ),
       ),

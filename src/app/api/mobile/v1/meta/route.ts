@@ -1,5 +1,6 @@
 import * as labels from "@/lib/labels";
 import { ITEM_TYPES } from "@/lib/divisions";
+import { GST_RATES, INDIAN_STATES, UNITS } from "@/lib/utils";
 import { handle, json, requireApiUser } from "@/lib/mobile/api";
 
 export const runtime = "nodejs";
@@ -21,6 +22,10 @@ export async function GET(request: Request) {
       complaintStatuses: labels.COMPLAINT_STATUSES,
       documentTags: labels.DOCUMENT_TAGS,
       sopLocales: labels.SOP_LOCALES,
+      // Party and company forms send the state as "code|name", like the web select.
+      states: INDIAN_STATES.map((st) => ({ value: `${st.code}|${st.name}`, label: st.name, code: st.code })),
+      gstRates: GST_RATES.map((r) => ({ value: String(r), label: `${r}%` })),
+      units: UNITS.map((u) => ({ value: String(u), label: String(u) })),
     });
   });
 }
