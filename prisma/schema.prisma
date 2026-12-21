@@ -64,6 +64,7 @@ enum BuyerCluster {
   RESTAURANT_HOTEL
   CATERER
   DISTRIBUTOR
+  MANUFACTURER
 }
 
 enum PartyLifecycle {

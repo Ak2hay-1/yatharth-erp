@@ -7,6 +7,14 @@ import { requireRole } from "@/lib/session";
 import { MANAGEMENT } from "@/lib/permissions";
 import { parseNum, requireCalendarDate, requiredString } from "@/lib/utils";
 import { runAction } from "@/lib/run-action";
+import { BUYER_CLUSTERS } from "@/lib/labels";
+
+const CLUSTER_VALUES = new Set<string>(BUYER_CLUSTERS.map((c) => c.value));
+
+function clusterOf(raw: FormDataEntryValue | null): BuyerCluster {
+  const value = String(raw || "NONE");
+  return (CLUSTER_VALUES.has(value) ? value : "NONE") as BuyerCluster;
+}
 
 function partyData(formData: FormData) {
   const kind = requiredString(formData.get("kind"), "Kind") as PartyKind;
@@ -25,7 +33,8 @@ function partyData(formData: FormData) {
     name: requiredString(formData.get("name"), "Name"),
     kind,
     channel: kind === "SUPPLIER" ? null : ((channelRaw || "B2B") as CustomerChannel),
-    cluster: kind === "SUPPLIER" ? "NONE" as const : ((String(formData.get("cluster") || "NONE") as BuyerCluster)),
+    // Suppliers keep their cluster too, so a supplier can be filed under Manufacturer.
+    cluster: clusterOf(formData.get("cluster")),
     lifecycle,
     gstin: String(formData.get("gstin") ?? ""),
     phone: String(formData.get("phone") ?? ""),

@@ -29,9 +29,32 @@ function createPrismaClient() {
   });
 }
 
+/**
+ * Once per server instance on Vercel, log the function region and one database round trip,
+ * so slow pages can be traced to distance between the function and Neon (see runtime logs).
+ */
+let latencyLogged = false;
+function logDbLatency(client: PrismaClient) {
+  if (latencyLogged || !process.env.VERCEL) return;
+  latencyLogged = true;
+  const t0 = performance.now();
+  client
+    .$queryRaw`SELECT 1`
+    .then(() => {
+      const first = Math.round(performance.now() - t0);
+      const t1 = performance.now();
+      return client.$queryRaw`SELECT 1`.then(() => {
+        const rtt = Math.round(performance.now() - t1);
+        console.info(`[db-latency] region=${process.env.VERCEL_REGION ?? "?"} connect+query=${first}ms query=${rtt}ms`);
+      });
+    })
+    .catch(() => undefined);
+}
+
 export function getPrisma(): PrismaClient {
   if (!globalForPrisma.prisma) {
     globalForPrisma.prisma = createPrismaClient();
+    logDbLatency(globalForPrisma.prisma);
   }
   return globalForPrisma.prisma;
 }

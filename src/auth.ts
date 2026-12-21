@@ -4,6 +4,9 @@ import { compare } from "bcryptjs";
 import type { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
+/** How often a signed-in user's role and active flag are re-read from the database. */
+const USER_RECHECK_MS = 5 * 60_000;
+
 export const { handlers, signIn, signOut, auth } = NextAuth({
   secret: process.env.AUTH_SECRET,
   trustHost: true,
@@ -55,21 +58,28 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (user) {
         token.id = user.id;
         token.role = (user as { role: Role }).role;
+        token.checkedAt = Date.now();
+        return token;
       }
-      if (token.id) {
-        try {
-          const dbUser = await prisma.user.findUnique({
-            where: { id: String(token.id) },
-            select: { role: true, name: true, active: true },
-          });
-          if (!dbUser || !dbUser.active) {
-            return { ...token, id: undefined, role: undefined };
-          }
-          token.role = dbUser.role;
-          token.name = dbUser.name;
-        } catch {
-          // Keep the existing token if the database is briefly unavailable.
+      if (!token.id) return token;
+      // This callback runs on every request (proxy and every page's auth()). Re-reading the user
+      // each time cost a database round trip per page, twice. Re-check role and active flag at most
+      // every few minutes; the proxy saves the refreshed token in the session cookie.
+      const checkedAt = typeof token.checkedAt === "number" ? token.checkedAt : 0;
+      if (Date.now() - checkedAt < USER_RECHECK_MS) return token;
+      try {
+        const dbUser = await prisma.user.findUnique({
+          where: { id: String(token.id) },
+          select: { role: true, name: true, active: true },
+        });
+        if (!dbUser || !dbUser.active) {
+          return { ...token, id: undefined, role: undefined };
         }
+        token.role = dbUser.role;
+        token.name = dbUser.name;
+        token.checkedAt = Date.now();
+      } catch {
+        // Keep the existing token if the database is briefly unavailable.
       }
       return token;
     },

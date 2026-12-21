@@ -24,6 +24,7 @@ export const BUYER_CLUSTERS = [
   { value: "RESTAURANT_HOTEL", label: "Restaurant / hotel" },
   { value: "CATERER", label: "Caterer" },
   { value: "DISTRIBUTOR", label: "Distributor" },
+  { value: "MANUFACTURER", label: "Manufacturer" },
 ] as const;
 
 export const PARTY_LIFECYCLES = [

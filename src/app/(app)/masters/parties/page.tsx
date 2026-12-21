@@ -130,7 +130,7 @@ export default async function PartiesPage({
                     <Td>
                       <Badge>{p.kind}</Badge>
                     </Td>
-                    <Td>{p.kind === "SUPPLIER" ? "—" : labelOf(BUYER_CLUSTERS, p.cluster)}</Td>
+                    <Td>{labelOf(BUYER_CLUSTERS, p.cluster)}</Td>
                     <Td>
                       {p.kind === "SUPPLIER"
                         ? p.isActive
