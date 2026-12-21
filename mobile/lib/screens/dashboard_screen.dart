@@ -2,182 +2,390 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/api_client.dart';
 import '../brand.dart';
-import '../util/format.dart' as f;
-import '../widgets/common.dart';
 import '../kit/form.dart';
+import '../modules/common.dart';
 import '../modules/general.dart';
+import '../modules/inventory.dart';
 import '../modules/money.dart';
 import '../modules/production.dart';
 import '../modules/purchase.dart';
 import '../modules/quality.dart';
 import '../modules/sales.dart';
+import '../util/format.dart' as f;
+import '../widgets/common.dart';
+import '../widgets/ui.dart';
+import 'inventory_screen.dart';
 import 'stock_item_screen.dart';
 
-/// Today at a glance: sales, production, low stock and expiring lots.
+/// Home: this month's business at a glance, stock alerts and shortcuts. Mirrors the web dashboard.
 class DashboardScreen extends StatelessWidget {
-  const DashboardScreen({super.key, required this.onOpenStock, required this.onOpenSales});
-  final VoidCallback onOpenStock;
+  const DashboardScreen({super.key, required this.onOpenInventory, required this.onOpenSales});
+  final void Function(InventoryView view) onOpenInventory;
   final VoidCallback onOpenSales;
+
+  static String greeting(DateTime now) {
+    final h = now.toUtc().add(const Duration(hours: 5, minutes: 30)).hour;
+    if (h < 12) return 'Good morning';
+    if (h < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
+  Future<(Json, Json?)> _load(BuildContext context, bool finance) async {
+    final api = SessionScope.api(context);
+    final results = await Future.wait([
+      api.get('/dashboard'),
+      if (finance) api.get('/reports'),
+    ]);
+    return (results[0], finance ? results[1] : null);
+  }
 
   @override
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
+    final finance = session.user?.isFinance ?? false;
     final first = (session.user?.name ?? '').split(' ').first;
+    final now = DateTime.now();
     return Scaffold(
       appBar: AppBar(
-        title: Text(first.isEmpty ? 'Today' : 'Hello, $first'),
+        toolbarHeight: 68,
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(first.isEmpty ? greeting(now) : '${greeting(now)}, $first'),
+          Text(f.date(now.toUtc().toIso8601String()),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Brand.graphiteSoft)),
+        ]),
         actions: [
           IconButton(
             tooltip: 'Search',
             icon: const Icon(Icons.search),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SearchScreen())),
+            onPressed: () => push(context, const SearchScreen()),
           ),
-          PopupMenuButton<Widget Function()>(
-            tooltip: 'Create new',
-            icon: const Icon(Icons.add_circle_outline),
-            onSelected: (make) => openForm(context, make()),
-            itemBuilder: (context) => [
-              PopupMenuItem(value: () => const SalesOrderForm(), child: const Text('Sales order')),
-              PopupMenuItem(value: () => const CounterSaleForm(), child: const Text('Counter sale')),
-              PopupMenuItem(value: () => const PurchaseOrderForm(), child: const Text('Purchase order')),
-              PopupMenuItem(value: () => const WorkOrderForm(), child: const Text('Work order')),
-              if (session.user?.isFinance ?? false) PopupMenuItem(value: () => const PaymentForm(), child: const Text('Payment')),
-              PopupMenuItem(value: () => const ComplaintForm(), child: const Text('Complaint')),
-            ],
-          ),
+          const SizedBox(width: 4),
         ],
       ),
-      body: Loader<Json>(
-        load: () => SessionScope.api(context).get('/dashboard'),
-        builder: (context, d, reload) => RefreshIndicator(
-          onRefresh: reload,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-            children: [
-              Row(children: [
-                Expanded(
-                  child: _StatCard(
+      body: Loader<(Json, Json?)>(
+        load: () => _load(context, finance),
+        builder: (context, data, reload) {
+          final (d, r) = data;
+          final o = r?.obj('overview');
+          final k = r?.obj('kpis');
+          final expiring7 = d.list('expiringIn7');
+          final low = d.list('lowStock');
+          return RefreshIndicator(
+            onRefresh: reload,
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
+              // ---- Figures
+              if (o != null) ...[
+                _grid([
+                  StatCard(
+                    label: 'Revenue in ${o.str('monthLabel')} (ex-GST)',
+                    value: f.rupees(o.obj('revenue').numv('value')),
+                    icon: Icons.trending_up,
+                    change: o.obj('revenue')['change'] as num?,
+                    onTap: () => push(context, const ReportsScreen()),
+                  ),
+                  StatCard(
+                    label: 'Orders this month',
+                    value: '${o.obj('orders').intv('value')}',
+                    icon: Icons.shopping_bag_outlined,
+                    color: Brand.blue,
+                    tint: Brand.blueTint,
+                    change: o.obj('orders')['change'] as num?,
+                    onTap: onOpenSales,
+                  ),
+                  StatCard(
                     label: "Today's sales",
                     value: f.rupees(d.numv('todaySales')),
                     sub: '${d.intv('todayInvoiceCount')} invoices',
-                    icon: Icons.receipt_long,
-                    onTap: onOpenSales,
+                    icon: Icons.receipt_long_outlined,
+                    color: Brand.ok,
+                    tint: Brand.okTint,
+                    onTap: () => push(context, const InvoicesList()),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _StatCard(
+                  StatCard(
+                    label: 'Active customers',
+                    value: '${o.obj('customers').intv('value')}',
+                    sub: '${o.obj('customers').intv('newThisMonth')} new this month',
+                    icon: Icons.groups_outlined,
+                    color: Brand.graphite,
+                    tint: Brand.line,
+                  ),
+                ]),
+              ] else
+                _grid([
+                  StatCard(
+                    label: "Today's sales",
+                    value: f.rupees(d.numv('todaySales')),
+                    sub: '${d.intv('todayInvoiceCount')} invoices',
+                    icon: Icons.receipt_long_outlined,
+                    color: Brand.ok,
+                    tint: Brand.okTint,
+                    onTap: () => push(context, const InvoicesList()),
+                  ),
+                  StatCard(
                     label: "Today's production",
                     value: f.qty(d.numv('todayProductionQty')),
                     sub: '${d.intv('todayProductionCount')} batches',
                     icon: Icons.factory_outlined,
+                    onTap: () => push(context, const ProductionBatchesList()),
                   ),
-                ),
+                ]),
+              const SizedBox(height: 14),
+
+              // ---- Shortcuts
+              ActionGrid([
+                ActionTile(
+                    label: 'New order',
+                    icon: Icons.add_shopping_cart,
+                    onTap: () => openForm(context, const SalesOrderForm())),
+                ActionTile(
+                    label: 'Counter sale',
+                    icon: Icons.storefront_outlined,
+                    color: Brand.ok,
+                    tint: Brand.okTint,
+                    onTap: () => openForm(context, const CounterSaleForm())),
+                ActionTile(
+                    label: 'Receive goods',
+                    icon: Icons.move_to_inbox_outlined,
+                    color: Brand.blue,
+                    tint: Brand.blueTint,
+                    onTap: () => push(context, const GrnList())),
+                ActionTile(
+                    label: 'Work order',
+                    icon: Icons.precision_manufacturing_outlined,
+                    color: Brand.graphite,
+                    tint: Brand.line,
+                    onTap: () => openForm(context, const WorkOrderForm())),
+                ActionTile(
+                    label: 'Adjust stock',
+                    icon: Icons.tune,
+                    color: Brand.warning,
+                    tint: Brand.warningTint,
+                    onTap: () => openForm(context, const AdjustStockScreen())),
+                if (finance)
+                  ActionTile(
+                      label: 'Payment',
+                      icon: Icons.payments_outlined,
+                      color: Brand.ok,
+                      tint: Brand.okTint,
+                      onTap: () => openForm(context, const PaymentForm()))
+                else
+                  ActionTile(
+                      label: 'Complaint',
+                      icon: Icons.report_problem_outlined,
+                      color: Brand.danger,
+                      tint: Brand.dangerTint,
+                      onTap: () => openForm(context, const ComplaintForm())),
               ]),
-              _LotSection(
-                title: 'Expired, still in stock',
-                countLabel: d.intv('expiredCount') > 0 ? '${d.intv('expiredCount')}' : null,
-                lots: d.list('expired'),
-                color: Brand.danger,
-                empty: 'No expired stock',
+              const SizedBox(height: 14),
+
+              // ---- Stock alerts
+              PanelCard(
+                title: 'Stock alerts',
+                padding: EdgeInsets.zero,
+                action: TextButton(onPressed: () => onOpenInventory(InventoryView.stock), child: const Text('Inventory')),
+                child: Column(children: [
+                  AlertRow(
+                    icon: Icons.event_busy,
+                    text: 'Expired, still in stock',
+                    count: d.intv('expiredCount'),
+                    color: Brand.danger,
+                    tint: Brand.dangerTint,
+                    onTap: () => onOpenInventory(InventoryView.expiring),
+                  ),
+                  const Divider(height: 1),
+                  AlertRow(
+                    icon: Icons.schedule,
+                    text: 'Expiring in 7 days',
+                    count: expiring7.length,
+                    color: Brand.warning,
+                    tint: Brand.warningTint,
+                    onTap: () => onOpenInventory(InventoryView.expiring),
+                  ),
+                  const Divider(height: 1),
+                  AlertRow(
+                    icon: Icons.inventory_2_outlined,
+                    text: 'Below reorder level',
+                    count: low.length,
+                    color: Brand.orange,
+                    tint: Brand.orangeTint,
+                    onTap: () => onOpenInventory(InventoryView.lowStock),
+                  ),
+                ]),
               ),
-              _LotSection(
-                title: 'Expiring in 7 days',
-                lots: d.list('expiringIn7'),
-                color: Brand.warning,
-                empty: 'Nothing expires this week',
-              ),
-              SectionTitle('Low stock', trailing: TextButton(onPressed: onOpenStock, child: const Text('All stock'))),
-              _card(d.list('lowStock').isEmpty
-                  ? const EmptyView('Every item is above its reorder level', icon: Icons.check_circle_outline)
-                  : Column(children: [
-                      for (final r in d.list('lowStock'))
-                        ListTile(
-                          title: Text(r.str('name')),
-                          subtitle: Text('Reorder at ${f.qty(r.numv('reorderLevel'), r.str('unit'))}'),
-                          trailing: Text(f.qty(r.numv('onHand'), r.str('unit')),
-                              style: const TextStyle(color: Brand.danger, fontWeight: FontWeight.w700)),
-                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                            builder: (_) => StockItemScreen(itemId: r.str('itemId'), title: r.str('name')),
-                          )),
-                        ),
-                    ])),
-              _LotSection(
-                title: 'Expiring in 8 to 30 days',
-                lots: d.list('expiringIn30'),
-                color: Brand.graphiteSoft,
-                empty: 'Nothing else expires this month',
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
-Widget _card(Widget child) => Card(clipBehavior: Clip.antiAlias, child: child);
-
-class _StatCard extends StatelessWidget {
-  const _StatCard({required this.label, required this.value, required this.sub, required this.icon, this.onTap});
-  final String label;
-  final String value;
-  final String sub;
-  final IconData icon;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, color: Brand.orange),
-            const SizedBox(height: 10),
-            Text(label, style: const TextStyle(color: Brand.graphiteSoft, fontSize: 13)),
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Brand.graphite)),
-            ),
-            Text(sub, style: const TextStyle(color: Brand.graphiteSoft, fontSize: 12)),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-class _LotSection extends StatelessWidget {
-  const _LotSection({required this.title, required this.lots, required this.color, required this.empty, this.countLabel});
-  final String title;
-  final List<Json> lots;
-  final Color color;
-  final String empty;
-  final String? countLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SectionTitle(title,
-          trailing: countLabel == null
-              ? null
-              : Text(countLabel!, style: TextStyle(color: color, fontWeight: FontWeight.w700))),
-      _card(lots.isEmpty
-          ? EmptyView(empty, icon: Icons.check_circle_outline)
-          : Column(children: [
-              for (final b in lots)
-                ListTile(
-                  leading: Icon(Icons.event_busy, color: color),
-                  title: Text(b.str('itemName')),
-                  subtitle: Text('Lot ${b.str('lotNo')} · expires ${f.date(b.strOrNull('expiryDate'))}'),
-                  trailing: Text(f.qty(b.numv('qty'), b.str('unit')), style: const TextStyle(fontWeight: FontWeight.w600)),
+              // ---- Sales trend
+              if (o != null && o.list('months').isNotEmpty) ...[
+                const SizedBox(height: 14),
+                PanelCard(
+                  title: 'Sales, last 12 months',
+                  action: TextButton(onPressed: () => push(context, const ReportsScreen()), child: const Text('Reports')),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(child: _mini('This month', f.rupees(o.obj('sales').numv('month')))),
+                      Expanded(child: _mini('Today', f.rupees(o.obj('sales').numv('today')))),
+                      Expanded(child: _mini('All time', f.rupees(o.obj('sales').numv('total')))),
+                    ]),
+                    const SizedBox(height: 14),
+                    MonthBars(
+                      labels: [for (final m in o.list('months')) m.str('label')],
+                      a: [for (final m in o.list('months')) m.numv('invoiced')],
+                      b: [for (final m in o.list('months')) m.numv('collected')],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      _legend(Brand.graphite, 'Invoiced (incl. GST)'),
+                      const SizedBox(width: 14),
+                      _legend(Brand.orange, 'Collected'),
+                    ]),
+                  ]),
                 ),
-            ])),
-    ]);
+              ],
+
+              // ---- Production
+              const SizedBox(height: 14),
+              PanelCard(
+                title: 'Production',
+                action: TextButton(onPressed: () => push(context, const WorkOrdersList()), child: const Text('Work orders')),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Expanded(child: _mini('Made today', f.qty(d.numv('todayProductionQty')))),
+                    Expanded(child: _mini('Batches today', '${d.intv('todayProductionCount')}')),
+                  ]),
+                  if (o != null) ...[
+                    const SizedBox(height: 14),
+                    const Text('Work orders, last month and this month', style: TextStyle(fontSize: 12.5, color: Brand.graphiteSoft)),
+                    const SizedBox(height: 8),
+                    SplitBar([
+                      ('Completed', o.obj('production').intv('completed'), Brand.ok),
+                      ('In progress', o.obj('production').intv('inProgress'), Brand.orange),
+                      ('Planned', o.obj('production').intv('planned'), Brand.graphiteSoft),
+                    ]),
+                  ],
+                ]),
+              ),
+
+              // ---- Top products and money
+              if (o != null) ...[
+                const SizedBox(height: 14),
+                PanelCard(
+                  title: 'Top products in ${o.str('monthLabel')}',
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: o.list('topProducts').isEmpty
+                      ? const EmptyView('No sales yet this month')
+                      : Column(children: [
+                          for (final (i, p) in o.list('topProducts').indexed)
+                            ListTile(
+                              dense: true,
+                              leading: CircleAvatar(
+                                radius: 14,
+                                backgroundColor: i == 0 ? Brand.orange : Brand.line,
+                                child: Text('${i + 1}',
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: i == 0 ? Colors.white : Brand.graphite)),
+                              ),
+                              title: Text(p.obj('item').str('name'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                              subtitle: Text(f.qty(p.numv('qty'), p.obj('item').str('unit'))),
+                              trailing: Text(f.rupees(p.numv('value')), style: const TextStyle(fontWeight: FontWeight.w700)),
+                            ),
+                          if (o.obj('split').numv('manufacturing') + o.obj('split').numv('distribution') > 0)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                const Text('Sales split this month (ex-GST)', style: TextStyle(fontSize: 12.5, color: Brand.graphiteSoft)),
+                                const SizedBox(height: 8),
+                                SplitBar([
+                                  ('Manufacturing', o.obj('split').numv('manufacturing').round(), Brand.graphite),
+                                  ('Distribution', o.obj('split').numv('distribution').round(), Brand.orange),
+                                ], valueLabel: f.rupees),
+                              ]),
+                            ),
+                        ]),
+                ),
+              ],
+              if (k != null) ...[
+                const SizedBox(height: 14),
+                PanelCard(
+                  title: 'Money to collect',
+                  action: TextButton(onPressed: () => push(context, const PaymentsList()), child: const Text('Payments')),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(child: _mini('Receivables', f.rupees(k.numv('receivables')))),
+                      Expanded(child: _mini('Overdue invoices', '${k.list('overdue').length}', color: k.list('overdue').isEmpty ? Brand.ok : Brand.danger)),
+                    ]),
+                    for (final i in k.list('overdue').take(3))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Row(children: [
+                          Expanded(child: Text('${i.str('customer')} · ${i.str('number')}', overflow: TextOverflow.ellipsis)),
+                          Text(f.rupees(i.numv('due')), style: const TextStyle(color: Brand.danger, fontWeight: FontWeight.w700)),
+                        ]),
+                      ),
+                  ]),
+                ),
+              ],
+
+              // ---- Expiring soon and low stock lists
+              if (expiring7.isNotEmpty || low.isNotEmpty) const SizedBox(height: 14),
+              if (low.isNotEmpty)
+                PanelCard(
+                  title: 'Low stock',
+                  padding: const EdgeInsets.only(bottom: 6),
+                  action: TextButton(onPressed: () => onOpenInventory(InventoryView.lowStock), child: const Text('All')),
+                  child: Column(children: [
+                    for (final row in low.take(5))
+                      ListTile(
+                        dense: true,
+                        title: Text(row.str('name'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                        subtitle: Text('Reorder at ${f.qty(row.numv('reorderLevel'), row.str('unit'))}'),
+                        trailing: Text(f.qty(row.numv('onHand'), row.str('unit')),
+                            style: const TextStyle(color: Brand.danger, fontWeight: FontWeight.w800)),
+                        onTap: () => push(context, StockItemScreen(itemId: row.str('itemId'), title: row.str('name'))),
+                      ),
+                  ]),
+                ),
+              if (expiring7.isNotEmpty) ...[
+                if (low.isNotEmpty) const SizedBox(height: 14),
+                PanelCard(
+                  title: 'Expiring this week',
+                  padding: const EdgeInsets.only(bottom: 6),
+                  action: TextButton(onPressed: () => onOpenInventory(InventoryView.expiring), child: const Text('All')),
+                  child: Column(children: [
+                    for (final b in expiring7.take(5))
+                      ListTile(
+                        dense: true,
+                        title: Text(b.str('itemName'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                        subtitle: Text('Lot ${b.str('lotNo')} · ${f.date(b.strOrNull('expiryDate'))}'),
+                        trailing: Text(f.qty(b.numv('qty'), b.str('unit')), style: const TextStyle(fontWeight: FontWeight.w700)),
+                      ),
+                  ]),
+                ),
+              ],
+            ]),
+          );
+        },
+      ),
+    );
   }
+
+  Widget _grid(List<Widget> cards) => LayoutBuilder(builder: (context, c) {
+        const gap = 10.0;
+        final cols = c.maxWidth >= 640 ? 4 : 2;
+        final w = (c.maxWidth - gap * (cols - 1)) / cols;
+        return Wrap(spacing: gap, runSpacing: gap, children: [for (final card in cards) SizedBox(width: w, child: card)]);
+      });
+
+  Widget _mini(String label, String value, {Color color = Brand.graphite}) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(fontSize: 12, color: Brand.graphiteSoft)),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(value, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: color)),
+        ),
+      ]);
+
+  Widget _legend(Color c, String text) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 10, height: 10, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3))),
+        const SizedBox(width: 6),
+        Text(text, style: const TextStyle(fontSize: 12, color: Brand.graphiteSoft)),
+      ]);
 }

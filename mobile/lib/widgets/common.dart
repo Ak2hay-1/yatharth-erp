@@ -122,27 +122,35 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
-/// A coloured pill for a status such as Draft or Confirmed.
+/// A coloured pill for a status such as Draft, Confirmed or a complaint stage.
 class StatusPill extends StatelessWidget {
   const StatusPill(this.status, {super.key});
   final String status;
 
   static Color colorFor(String status) => switch (status) {
-        'DRAFT' => Brand.graphiteSoft,
-        'CONFIRMED' => Brand.orange,
-        'COMPLETED' => Brand.ok,
-        'CANCELLED' => Brand.danger,
+        'DRAFT' || 'PLANNED' => Brand.graphiteSoft,
+        'CONFIRMED' || 'OPEN' || 'ROOT_CAUSE' || 'CHANGE' || 'NEW_SAMPLE' || 'TEST' => Brand.orange,
+        'COMPLETED' || 'CLOSED' || 'STANDARDISED' || 'PAID' => Brand.ok,
+        'CANCELLED' || 'OVERDUE' || 'EXPIRED' => Brand.danger,
         _ => Brand.graphiteSoft,
+      };
+
+  static String labelFor(String status) => switch (status) {
+        'CONFIRMED' => 'Confirmed',
+        'OPEN' => 'Reported',
+        'NEW_SAMPLE' => 'New sample',
+        'ROOT_CAUSE' => 'Root cause',
+        'TEST' => 'Customer test',
+        _ => status.isEmpty ? '' : status[0] + status.substring(1).toLowerCase().replaceAll('_', ' '),
       };
 
   @override
   Widget build(BuildContext context) {
     final color = colorFor(status);
-    final label = status.isEmpty ? '' : status[0] + status.substring(1).toLowerCase();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-      child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12)),
+      child: Text(labelFor(status), style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 12)),
     );
   }
 }
@@ -163,7 +171,9 @@ class SearchField extends StatelessWidget {
         hintText: hint,
         prefixIcon: const Icon(Icons.search),
         isDense: true,
-        border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(28)), borderSide: BorderSide.none),
+        border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(28)), borderSide: BorderSide(color: Brand.line)),
+        enabledBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(28)), borderSide: BorderSide(color: Brand.line)),
+        focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(28)), borderSide: BorderSide(color: Brand.orange, width: 1.5)),
       ),
     );
   }

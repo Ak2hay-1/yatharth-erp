@@ -116,7 +116,7 @@ void main() {
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
     expect(store.value, 'tok123');
-    expect(find.text('Hello, Asha'), findsOneWidget);
+    expect(find.textContaining(', Asha'), findsOneWidget);
     expect(find.text('₹1,25,001'), findsOneWidget);
     expect(find.text('Veg patty 90g'), findsOneWidget);
   });

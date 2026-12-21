@@ -18,3 +18,4 @@ android/key.properties
 android/app/build/
 *.jks
 *.keystore
+tool/screens/out/

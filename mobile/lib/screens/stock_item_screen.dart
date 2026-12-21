@@ -4,6 +4,8 @@ import '../api/api_client.dart';
 import '../brand.dart';
 import '../util/format.dart' as f;
 import '../widgets/common.dart';
+import '../kit/form.dart';
+import '../modules/inventory.dart';
 
 /// One item's lots with stock, earliest expiry first (the order FEFO uses them).
 class StockItemScreen extends StatelessWidget {
@@ -46,7 +48,31 @@ class StockItemScreen extends StatelessWidget {
                   ]),
                 ),
               ),
-              const SectionTitle('Lots in stock'),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.tune),
+                    label: const Text('Adjust'),
+                    onPressed: () async {
+                      final res = await openForm(context, AdjustStockScreen(itemId: itemId, itemName: title));
+                      if (res != null) reload();
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.delete_outline, color: Brand.danger),
+                    label: const Text('Waste'),
+                    onPressed: () async {
+                      final res = await openForm(context, AdjustStockScreen(itemId: itemId, itemName: title, waste: true));
+                      if (res != null) reload();
+                    },
+                  ),
+                ),
+              ]),
+              const SectionTitle('Lots in stock (used earliest expiry first)'),
               Card(
                 clipBehavior: Clip.antiAlias,
                 child: lots.isEmpty

@@ -7,13 +7,16 @@ import '../kit/meta.dart';
 import '../kit/resource_list.dart';
 import '../util/format.dart' as f;
 import '../widgets/common.dart';
+import '../widgets/ui.dart';
 
 class BatchesList extends StatelessWidget {
-  const BatchesList({super.key});
+  const BatchesList({super.key, this.embedded = false});
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
     return ResourceList(
+      embedded: embedded,
       title: 'Batches',
       resource: 'batches',
       filters: const [ListFilter('In stock'), ListFilter('All lots', filter: 'all')],
@@ -22,12 +25,39 @@ class BatchesList extends StatelessWidget {
       tile: (context, b) {
         final days = f.daysUntil(b.strOrNull('expiryDate'));
         final expired = days != null && days < 0;
-        return ListTile(
-          title: Text(b.obj('item').str('name'), style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text('Lot ${b.str('lotNo')} · ${f.titleCase(b.str('source'))} · '
-              '${expired ? 'expired' : 'exp'} ${f.date(b.strOrNull('expiryDate'))}'),
-          trailing: Text(f.qty(b.numv('qtyOnHand'), b.obj('item').str('unit')),
-              style: TextStyle(fontWeight: FontWeight.w700, color: expired ? Brand.danger : Brand.graphite)),
+        final soon = days != null && !expired && days <= 7;
+        final color = expired ? Brand.danger : (soon ? Brand.warning : Brand.ok);
+        final tint = expired ? Brand.dangerTint : (soon ? Brand.warningTint : Brand.okTint);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(b.obj('item').str('name'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                const SizedBox(height: 2),
+                Text('Lot ${b.str('lotNo')} · ${f.titleCase(b.str('source'))} · mfg ${f.date(b.strOrNull('mfgDate'))}',
+                    style: const TextStyle(fontSize: 12.5, color: Brand.graphiteSoft)),
+                const SizedBox(height: 6),
+                if (b.strOrNull('expiryDate') != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(10)),
+                    child: Text(
+                      expired
+                          ? 'Expired ${f.date(b.strOrNull('expiryDate'))}'
+                          : 'Expires ${f.date(b.strOrNull('expiryDate'))}${days != null && days <= 30 ? ' · $days days' : ''}',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color),
+                    ),
+                  ),
+              ]),
+            ),
+            const SizedBox(width: 12),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text(f.qty(b.numv('qtyOnHand')),
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: expired ? Brand.danger : Brand.graphite)),
+              Text(b.obj('item').str('unit'), style: const TextStyle(fontSize: 12, color: Brand.graphiteSoft)),
+            ]),
+          ]),
         );
       },
     );
@@ -35,11 +65,13 @@ class BatchesList extends StatelessWidget {
 }
 
 class StockMovesList extends StatelessWidget {
-  const StockMovesList({super.key});
+  const StockMovesList({super.key, this.embedded = false});
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
     return ResourceList(
+      embedded: embedded,
       title: 'Movements',
       resource: 'stockMoves',
       filters: const [
@@ -55,16 +87,27 @@ class StockMovesList extends StatelessWidget {
       empty: 'No movements match',
       tile: (context, m) {
         final q = m.numv('qty');
+        final inbound = q > 0;
+        final icon = switch (m.str('type')) {
+          'PURCHASE' => Icons.move_to_inbox_outlined,
+          'PRODUCTION_IN' => Icons.factory_outlined,
+          'PRODUCTION_OUT' => Icons.blender_outlined,
+          'SALE' => Icons.receipt_long_outlined,
+          'WASTE' => Icons.delete_outline,
+          _ => Icons.tune,
+        };
         return ListTile(
+          leading: TintIcon(icon,
+              color: inbound ? Brand.ok : Brand.danger, tint: inbound ? Brand.okTint : Brand.dangerTint, size: 38),
           title: Text(m.obj('item').str('name'), style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text([
             f.titleCase(m.str('type')),
             'lot ${m.obj('batch').str('lotNo')}',
             f.date(m.strOrNull('createdAt')),
             if (m.str('notes').isNotEmpty) m.str('notes'),
-          ].join(' · ')),
-          trailing: Text('${q > 0 ? '+' : ''}${f.qty(q, m.obj('item').str('unit'))}',
-              style: TextStyle(fontWeight: FontWeight.w700, color: q < 0 ? Brand.danger : Brand.ok)),
+          ].join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis),
+          trailing: Text('${inbound ? '+' : ''}${f.qty(q, m.obj('item').str('unit'))}',
+              style: TextStyle(fontWeight: FontWeight.w800, color: inbound ? Brand.ok : Brand.danger)),
         );
       },
     );
@@ -73,7 +116,12 @@ class StockMovesList extends StatelessWidget {
 
 /// Stock adjustment: positive adds a lot, negative takes stock out (earliest expiry first).
 class AdjustStockScreen extends StatelessWidget {
-  const AdjustStockScreen({super.key});
+  const AdjustStockScreen({super.key, this.itemId, this.itemName, this.waste = false});
+
+  /// Open for one item (from its stock page) and/or as a waste entry.
+  final String? itemId;
+  final String? itemName;
+  final bool waste;
 
   @override
   Widget build(BuildContext context) {
@@ -87,13 +135,17 @@ class AdjustStockScreen extends StatelessWidget {
           );
         }
         return ErpForm(
-          title: 'Adjust stock',
-          submitLabel: 'Post adjustment',
-          intro: 'Enter a negative quantity to take stock out (earliest expiry first), or a positive one to add a lot.',
+          title: waste ? 'Record waste' : 'Adjust stock',
+          submitLabel: waste ? 'Record waste' : 'Post adjustment',
+          intro: waste
+              ? 'Enter the wasted quantity as a negative number (for example −5). It comes out of the earliest-expiring lots.'
+              : 'Enter a negative quantity to take stock out (earliest expiry first), or a positive one to add a lot.',
           fields: [
-            const PickSpec('itemId', 'Item', resource: 'items', required: true),
-            const TextSpec('qty', 'Quantity (+ add, − remove)', kind: TextKind.number, required: true),
-            const SelectSpec('adjustType', 'Type', options: [('ADJUST', 'Adjustment / count correction'), ('WASTE', 'Waste')]),
+            PickSpec('itemId', 'Item', resource: 'items', required: true, initialId: itemId, initialLabel: itemName),
+            TextSpec('qty', waste ? 'Wasted quantity (negative)' : 'Quantity (+ add, − remove)',
+                kind: TextKind.number, required: true, initial: waste ? '-' : ''),
+            SelectSpec('adjustType', 'Type',
+                options: const [('ADJUST', 'Adjustment / count correction'), ('WASTE', 'Waste')], initial: waste ? 'WASTE' : 'ADJUST'),
             SelectSpec('wasteCause', 'Waste cause', options: Meta.options(snap.data!, 'wasteCauses'), help: 'Used only for waste.'),
             const TextSpec('reason', 'Reason', required: true),
             const TextSpec('lotNo', 'Lot number (when adding)'),
@@ -102,7 +154,7 @@ class AdjustStockScreen extends StatelessWidget {
           ],
           onSubmit: (v) async {
             await SessionScope.api(context).post('/actions/adjustStock', {'fields': v});
-            if (context.mounted) showMessage(context, 'Stock adjusted');
+            if (context.mounted) showMessage(context, waste ? 'Waste recorded' : 'Stock adjusted');
             return true;
           },
         );

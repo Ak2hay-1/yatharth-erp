@@ -29,6 +29,8 @@ class ResourceList extends StatefulWidget {
     this.openNew,
     this.empty = 'Nothing here yet',
     this.searchable = true,
+    this.embedded = false,
+    this.initialFilter = 0,
   });
 
   final String title;
@@ -45,6 +47,10 @@ class ResourceList extends StatefulWidget {
   final String empty;
   final bool searchable;
 
+  /// Inside another screen (e.g. an Inventory tab): no app bar or floating button.
+  final bool embedded;
+  final int initialFilter;
+
   @override
   State<ResourceList> createState() => _ResourceListState();
 }
@@ -52,7 +58,7 @@ class ResourceList extends StatefulWidget {
 class _ResourceListState extends State<ResourceList> {
   final _rows = <Json>[];
   String _q = '';
-  int _filter = 0;
+  late int _filter = widget.initialFilter;
   int _page = 0;
   bool _hasMore = false;
   bool _loading = true;
@@ -112,6 +118,8 @@ class _ResourceListState extends State<ResourceList> {
 
   @override
   Widget build(BuildContext context) {
+    final content = _content();
+    if (widget.embedded) return content;
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       floatingActionButton: widget.openNew == null
@@ -126,7 +134,12 @@ class _ResourceListState extends State<ResourceList> {
               icon: const Icon(Icons.add),
               label: Text(widget.newLabel ?? 'New'),
             ),
-      body: Column(children: [
+      body: content,
+    );
+  }
+
+  Widget _content() {
+    return Column(children: [
         if (widget.searchable)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -164,8 +177,7 @@ class _ResourceListState extends State<ResourceList> {
             ),
           ),
         Expanded(child: _body()),
-      ]),
-    );
+      ]);
   }
 
   Widget _body() {
@@ -176,7 +188,7 @@ class _ResourceListState extends State<ResourceList> {
       child: _rows.isEmpty
           ? ListView(children: [EmptyView(widget.empty)])
           : ListView.separated(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, widget.openNew == null ? 24 : 96),
+              padding: EdgeInsets.fromLTRB(16, 8, 16, widget.openNew == null || widget.embedded ? 24 : 96),
               itemCount: _rows.length + 1,
               separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (context, i) {

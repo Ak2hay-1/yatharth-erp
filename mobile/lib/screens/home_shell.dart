@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'dashboard_screen.dart';
-import 'more_screen.dart';
 import '../modules/sales.dart';
-import 'stock_screen.dart';
+import 'dashboard_screen.dart';
+import 'inventory_screen.dart';
+import 'more_screen.dart';
 
-/// Bottom navigation: Home, Sales, Stock, More.
+/// Bottom navigation: Home, Sales, Inventory, Menu.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -15,6 +15,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+  final _inventory = ValueNotifier<InventoryView?>(null);
 
   /// Tabs are built the first time they are opened, so launch loads only Home.
   final _opened = <int>{0};
@@ -25,11 +26,23 @@ class _HomeShellState extends State<HomeShell> {
       });
 
   @override
+  void dispose() {
+    _inventory.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final pages = [
-      DashboardScreen(onOpenStock: () => _go(2), onOpenSales: () => _go(1)),
+      DashboardScreen(
+        onOpenSales: () => _go(1),
+        onOpenInventory: (view) {
+          _inventory.value = view;
+          _go(2);
+        },
+      ),
       const SalesOrdersList(),
-      const StockScreen(),
+      InventoryScreen(request: _inventory),
       const MoreScreen(),
     ];
     return PopScope(
@@ -46,11 +59,10 @@ class _HomeShellState extends State<HomeShell> {
           selectedIndex: _index,
           onDestinationSelected: _go,
           destinations: const [
-            NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Home'),
-            NavigationDestination(
-                icon: Icon(Icons.shopping_cart_outlined), selectedIcon: Icon(Icons.shopping_cart), label: 'Sales'),
-            NavigationDestination(icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2), label: 'Stock'),
-            NavigationDestination(icon: Icon(Icons.menu), label: 'Menu'),
+            NavigationDestination(icon: Icon(Icons.space_dashboard_outlined), selectedIcon: Icon(Icons.space_dashboard), label: 'Home'),
+            NavigationDestination(icon: Icon(Icons.shopping_cart_outlined), selectedIcon: Icon(Icons.shopping_cart), label: 'Sales'),
+            NavigationDestination(icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2), label: 'Inventory'),
+            NavigationDestination(icon: Icon(Icons.apps_outlined), selectedIcon: Icon(Icons.apps), label: 'Menu'),
           ],
         ),
       ),
