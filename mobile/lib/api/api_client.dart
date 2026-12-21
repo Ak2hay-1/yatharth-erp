@@ -52,10 +52,56 @@ class ApiClient {
   Future<Json> post(String path, [Object? body]) =>
       _send(() => _client.post(_uri(path), headers: _headers, body: jsonEncode(body ?? const {})));
 
-  Future<Json> _send(Future<http.Response> Function() request) async {
+  /// Downloads a file; returns bytes with the server's file name and type.
+  Future<({List<int> bytes, String name, String mime})> download(String path) async {
+    final res = await _raw(() => _client.get(_uri(path), headers: _headers), timeout: 90);
+    final disposition = res.headers['content-disposition'] ?? '';
+    final m = RegExp(r'filename="?([^";]+)"?').firstMatch(disposition);
+    return (
+      bytes: res.bodyBytes,
+      name: m?.group(1) ?? path.split('/').last,
+      mime: (res.headers['content-type'] ?? 'application/octet-stream').split(';').first,
+    );
+  }
+
+  /// Sends a form with files (multipart), e.g. complaint photos or documents.
+  Future<Json> postMultipart(String path, Map<String, String> fields, List<http.MultipartFile> files) {
+    return _send(() async {
+      final req = http.MultipartRequest('POST', _uri(path))
+        ..headers.addAll({'Accept': 'application/json', if (token != null) 'Authorization': 'Bearer $token'})
+        ..fields.addAll(fields)
+        ..files.addAll(files);
+      return http.Response.fromStream(await _client.send(req));
+    }, timeout: 120);
+  }
+
+  Future<http.Response> _raw(Future<http.Response> Function() request, {int timeout = 30}) async {
     http.Response res;
     try {
-      res = await request().timeout(const Duration(seconds: 30));
+      res = await request().timeout(Duration(seconds: timeout));
+    } on SocketException {
+      throw ApiException('No internet connection. Check your network and try again.');
+    } on TimeoutException {
+      throw ApiException('The ERP is taking too long to answer. Please try again.');
+    } on http.ClientException {
+      throw ApiException('Could not reach the ERP. Please try again.');
+    }
+    if (res.statusCode >= 200 && res.statusCode < 300) return res;
+    String message = 'The ERP returned an error (${res.statusCode}).';
+    try {
+      final decoded = jsonDecode(res.body);
+      if (decoded is Map && decoded['error'] is String) message = decoded['error'] as String;
+    } on FormatException {
+      if (res.statusCode == 404 && res.body.length < 120 && res.body.isNotEmpty) message = res.body;
+    }
+    if (res.statusCode == 401) onUnauthorized?.call();
+    throw ApiException(message, status: res.statusCode);
+  }
+
+  Future<Json> _send(Future<http.Response> Function() request, {int timeout = 30}) async {
+    http.Response res;
+    try {
+      res = await request().timeout(Duration(seconds: timeout));
     } on SocketException {
       throw ApiException('No internet connection. Check your network and try again.');
     } on TimeoutException {

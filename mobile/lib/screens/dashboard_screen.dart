@@ -4,6 +4,13 @@ import '../api/api_client.dart';
 import '../brand.dart';
 import '../util/format.dart' as f;
 import '../widgets/common.dart';
+import '../kit/form.dart';
+import '../modules/general.dart';
+import '../modules/money.dart';
+import '../modules/production.dart';
+import '../modules/purchase.dart';
+import '../modules/quality.dart';
+import '../modules/sales.dart';
 import 'stock_item_screen.dart';
 
 /// Today at a glance: sales, production, low stock and expiring lots.
@@ -17,7 +24,29 @@ class DashboardScreen extends StatelessWidget {
     final session = SessionScope.of(context);
     final first = (session.user?.name ?? '').split(' ').first;
     return Scaffold(
-      appBar: AppBar(title: Text(first.isEmpty ? 'Today' : 'Hello, $first')),
+      appBar: AppBar(
+        title: Text(first.isEmpty ? 'Today' : 'Hello, $first'),
+        actions: [
+          IconButton(
+            tooltip: 'Search',
+            icon: const Icon(Icons.search),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SearchScreen())),
+          ),
+          PopupMenuButton<Widget Function()>(
+            tooltip: 'Create new',
+            icon: const Icon(Icons.add_circle_outline),
+            onSelected: (make) => openForm(context, make()),
+            itemBuilder: (context) => [
+              PopupMenuItem(value: () => const SalesOrderForm(), child: const Text('Sales order')),
+              PopupMenuItem(value: () => const CounterSaleForm(), child: const Text('Counter sale')),
+              PopupMenuItem(value: () => const PurchaseOrderForm(), child: const Text('Purchase order')),
+              PopupMenuItem(value: () => const WorkOrderForm(), child: const Text('Work order')),
+              if (session.user?.isFinance ?? false) PopupMenuItem(value: () => const PaymentForm(), child: const Text('Payment')),
+              PopupMenuItem(value: () => const ComplaintForm(), child: const Text('Complaint')),
+            ],
+          ),
+        ],
+      ),
       body: Loader<Json>(
         load: () => SessionScope.api(context).get('/dashboard'),
         builder: (context, d, reload) => RefreshIndicator(
