@@ -10,6 +10,7 @@ import { requireRole } from "@/lib/session";
 import { MANAGEMENT, OPS, can } from "@/lib/permissions";
 import { toInputDate } from "@/lib/utils";
 import { ORDER_KINDS } from "@/lib/labels";
+import { SELLABLE_TYPES } from "@/lib/divisions";
 
 export default async function NewSalesOrderPage({
   searchParams,
@@ -26,7 +27,7 @@ export default async function NewSalesOrderPage({
       orderBy: { name: "asc" },
     }),
     prisma.item.findMany({
-      where: { isActive: true, type: "FINISHED" },
+      where: { isActive: true, type: { in: SELLABLE_TYPES } },
       orderBy: { name: "asc" },
     }),
     getStockHints(),

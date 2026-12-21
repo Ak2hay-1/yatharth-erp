@@ -7,21 +7,26 @@ import { Field, Input, Select, Textarea } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { ActionForm } from "@/components/action-form";
 import { BUYER_CLUSTERS, PACK_TYPES, PARTY_LIFECYCLES, PRODUCT_LANES, SKU_TIERS } from "@/lib/labels";
+import { DIVISION_LIST, ITEM_TYPES, type NavBrand } from "@/lib/divisions";
 
 export type ItemFormSeed = {
   sku?: string;
   name?: string;
   type?: Item["type"];
+  brandId?: string;
 };
 
 export function ItemForm({
   action,
   item,
   seed,
+  brands,
 }: {
   action: (formData: FormData) => Promise<unknown> | void;
   item?: Item;
   seed?: ItemFormSeed;
+  /** When given, the form shows a brand picker (patty manufacturing / distributorship). */
+  brands?: NavBrand[];
 }) {
   return (
     <ActionForm action={action} className="grid gap-4 md:grid-cols-2">
@@ -38,11 +43,32 @@ export function ItemForm({
       </Field>
       <Field label="Type">
         <Select name="type" defaultValue={item?.type ?? seed?.type ?? "RAW"} required>
-          <option value="RAW">Raw material</option>
-          <option value="PACKING">Packing</option>
-          <option value="FINISHED">Finished goods</option>
+          {ITEM_TYPES.map((t) => (
+            <option key={t.value} value={t.value}>
+              {t.label}
+            </option>
+          ))}
         </Select>
       </Field>
+      {brands ? (
+        <Field label="Brand">
+          <Select name="brandId" defaultValue={item?.brandId ?? seed?.brandId ?? ""}>
+            <option value="">No brand</option>
+            {DIVISION_LIST.map((d) => {
+              const list = brands.filter((b) => b.division === d.division);
+              return list.length > 0 ? (
+                <optgroup key={d.division} label={d.title}>
+                  {list.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null;
+            })}
+          </Select>
+        </Field>
+      ) : null}
       <Field label="Unit">
         <Select name="unit" defaultValue={item?.unit ?? "pcs"} required>
           {UNITS.map((u) => (

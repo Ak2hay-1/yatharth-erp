@@ -18,9 +18,15 @@ export const metadata: Metadata = {
   icons: { icon: "/media/logo.png" },
 };
 
+/** Apply the saved light/dark choice before paint so pages do not flash. */
+const THEME_INIT = `try{if(localStorage.getItem("yatharth-theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${dmSans.variable} ${nunito.variable} h-full`}>
+    <html lang="en" className={`${dmSans.variable} ${nunito.variable} h-full`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT }} />
+      </head>
       <body className="min-h-full antialiased">{children}</body>
     </html>
   );

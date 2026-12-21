@@ -17,6 +17,7 @@ import { formatDate, money, qty, toInputDate, toInputDateTime } from "@/lib/util
 import { labelOf, ORDER_KINDS } from "@/lib/labels";
 import { requireUser } from "@/lib/session";
 import { MANAGEMENT, can } from "@/lib/permissions";
+import { SELLABLE_TYPES } from "@/lib/divisions";
 
 export default async function InvoiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
@@ -40,7 +41,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const [fgItems, stockHints] =
     inv.status === "DRAFT"
       ? await Promise.all([
-          prisma.item.findMany({ where: { isActive: true, type: "FINISHED" }, orderBy: { name: "asc" } }),
+          prisma.item.findMany({ where: { isActive: true, type: { in: SELLABLE_TYPES } }, orderBy: { name: "asc" } }),
           getStockHints(),
         ])
       : [[], {} as Awaited<ReturnType<typeof getStockHints>>];
