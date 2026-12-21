@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Yatharth Foods brand colours, the same ones the web ERP uses.
 class Brand {

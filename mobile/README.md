@@ -18,7 +18,7 @@ App id: `in.yatharthafoods.erp`.
 
 ## Build
 
-Needs Flutter (stable, 3.44 or later) and Java 17.
+Needs Flutter (stable, 3.47 or later) and Java 17.
 
 ```bash
 cd mobile
