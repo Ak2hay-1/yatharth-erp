@@ -27,7 +27,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Shares saved ERP files and camera photos with other apps. -->
+        <!-- For sharing invoice PDFs and camera photos with other apps (coming screens). -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

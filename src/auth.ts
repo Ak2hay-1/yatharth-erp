@@ -43,6 +43,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (
         path.startsWith("/login") ||
         path.startsWith("/api/auth") ||
+        // The Android app's JSON API checks its own bearer token.
+        path.startsWith("/api/mobile/") ||
         path.startsWith("/media/") ||
         // Cron and setup routes check their own bearer secret.
         path === "/api/sync/flush" ||
