@@ -7,11 +7,27 @@
   --white: #ffffff;
   --sprout: #b1fa63;
 
-  --bg: color-mix(in srgb, var(--graphite-900) 4%, var(--white));
+  --bg: #f1f2f4;
   --ink: var(--graphite-900);
-  --muted: var(--graphite-700);
+  --muted: color-mix(in srgb, var(--graphite-700) 85%, var(--white));
   --card: var(--white);
-  --line: color-mix(in srgb, var(--graphite-900) 12%, var(--white));
+  --line: color-mix(in srgb, var(--graphite-900) 9%, var(--white));
+  /* Soft fill for nav pills, chips and table hovers. */
+  --soft: color-mix(in srgb, var(--graphite-900) 4.5%, var(--white));
+  /* Pastel stat-card tints. */
+  --tint-peach: #fff1e6;
+  --tint-lavender: #efeafe;
+  --tint-mint: #e3f8f6;
+  --tint-lime: #f0fddf;
+  --tint-sky: #e6f1fe;
+  --accent-peach: #f08a3c;
+  --accent-lavender: #7c5cf0;
+  --accent-mint: #13a89e;
+  --accent-lime: #5c9c14;
+  --accent-sky: #2f7de1;
+  --chart-a: #f5a524;
+  --chart-b: #8b5cf6;
+  --chart-c: #22c7d9;
   --forest: var(--graphite-900);
   --forest-2: var(--graphite-700);
   --saffron: var(--orange);
@@ -19,6 +35,37 @@
   --ok: var(--graphite-900);
   --warn: var(--orange);
   --bad: #b42318;
+}
+
+/* Dark mode: toggled from the top bar, stored in localStorage (see app/layout.tsx). */
+.dark {
+  color-scheme: dark;
+  --bg: #0e1013;
+  --ink: #eef0f3;
+  --muted: #a2a8b2;
+  --card: #171a1f;
+  --line: rgba(255, 255, 255, 0.09);
+  --soft: rgba(255, 255, 255, 0.05);
+  --tint-peach: rgba(254, 119, 51, 0.14);
+  --tint-lavender: rgba(139, 92, 246, 0.16);
+  --tint-mint: rgba(34, 199, 217, 0.13);
+  --tint-lime: rgba(177, 250, 99, 0.12);
+  --tint-sky: rgba(47, 125, 225, 0.16);
+  --accent-peach: #ff9a52;
+  --accent-lavender: #a78bfa;
+  --accent-mint: #4fd8cc;
+  --accent-lime: #b1fa63;
+  --accent-sky: #6aa8f5;
+  --bad: #f97066;
+  --ok: #eef0f3;
+}
+
+/* Older screens hard-code white panels; keep them readable in dark mode. */
+.dark .bg-white {
+  background-color: var(--card);
+}
+.dark .bg-red-50 {
+  background-color: rgba(249, 112, 102, 0.12);
 }
 
 @theme inline {
@@ -34,6 +81,17 @@
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-bad: var(--bad);
+  --color-soft: var(--soft);
+  --color-tint-peach: var(--tint-peach);
+  --color-tint-lavender: var(--tint-lavender);
+  --color-tint-mint: var(--tint-mint);
+  --color-tint-lime: var(--tint-lime);
+  --color-tint-sky: var(--tint-sky);
+  --color-accent-peach: var(--accent-peach);
+  --color-accent-lavender: var(--accent-lavender);
+  --color-accent-mint: var(--accent-mint);
+  --color-accent-lime: var(--accent-lime);
+  --color-accent-sky: var(--accent-sky);
   --font-sans: var(--font-dm);
   --font-display: var(--font-nunito);
 }
@@ -76,6 +134,7 @@ textarea {
   body,
   html {
     background: white;
+    color: #111;
   }
   main {
     margin: 0 !important;

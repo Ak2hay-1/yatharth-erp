@@ -45,6 +45,7 @@ export async function seedDatabase() {
   await prisma.sopTranslation.deleteMany();
   await prisma.plantDocument.deleteMany();
   await prisma.item.deleteMany();
+  await prisma.brand.deleteMany();
   await prisma.party.deleteMany();
   await prisma.sequence.deleteMany();
   await prisma.company.deleteMany();

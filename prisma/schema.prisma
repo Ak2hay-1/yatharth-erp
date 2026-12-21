@@ -18,6 +18,13 @@ enum ItemType {
   RAW
   PACKING
   FINISHED
+  TRADED
+}
+
+/// Which side of the business a brand belongs to.
+enum BusinessDivision {
+  MANUFACTURING
+  DISTRIBUTION
 }
 
 enum PartyKind {
@@ -214,6 +221,8 @@ model Item {
   overrideMrpPct     Float?
   mfgCostSource      MfgCostSource @default(NONE)
   mfgCostUpdatedAt   DateTime?
+  brandId            String?
+  brand              Brand?        @relation(fields: [brandId], references: [id], onDelete: SetNull)
 
   recipeOutput     Recipe?
   recipeLines      RecipeLine[]
@@ -228,6 +237,24 @@ model Item {
   label            ItemLabel?
   costAttachments  ItemCostAttachment[]
   productAssets    ProductAsset[]
+
+  @@index([brandId])
+}
+
+/// A brand sub category inside patty manufacturing (own brands) or the distributorship (brands we distribute).
+model Brand {
+  id          String           @id @default(cuid())
+  name        String
+  division    BusinessDivision
+  code        String           @default("")
+  principalId String?
+  principal   Party?           @relation(fields: [principalId], references: [id], onDelete: SetNull)
+  notes       String           @default("")
+  isActive    Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+  items       Item[]
+
+  @@unique([division, name])
 }
 
 model Recipe {
@@ -282,6 +309,7 @@ model Party {
   invoices       Invoice[]
   payments       Payment[]
   complaints     Complaint[]
+  brands         Brand[]
 
   @@index([kind])
 }

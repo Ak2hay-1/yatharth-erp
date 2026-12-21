@@ -5,6 +5,7 @@ import { getStockHints } from "@/server/stock";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
 import { MANAGEMENT, OPS, can } from "@/lib/permissions";
+import { SELLABLE_TYPES } from "@/lib/divisions";
 
 export default async function CounterSalePage() {
   const user = await requireRole(OPS);
@@ -16,7 +17,7 @@ export default async function CounterSalePage() {
       orderBy: { name: "asc" },
     }),
     prisma.item.findMany({
-      where: { isActive: true, type: "FINISHED" },
+      where: { isActive: true, type: { in: SELLABLE_TYPES } },
       orderBy: { name: "asc" },
     }),
     getStockHints(),
