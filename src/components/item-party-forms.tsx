@@ -213,7 +213,7 @@ export function PartyForm({
           <option value="B2C">B2C</option>
         </Select>
       </Field>
-      <Field label="Buyer cluster">
+      <Field label={supplierOnly ? "Cluster" : "Buyer cluster"}>
         <Select name="cluster" defaultValue={party?.cluster ?? "NONE"}>
           {BUYER_CLUSTERS.map((x) => (
             <option key={x.value} value={x.value}>

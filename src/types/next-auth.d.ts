@@ -17,5 +17,7 @@ declare module "next-auth/jwt" {
   interface JWT {
     id?: string;
     role?: Role;
+    /** Epoch ms when role and active flag were last read from the database. */
+    checkedAt?: number;
   }
 }
