@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { OPS } from "@/lib/permissions";
+import { OPS, viewIn } from "@/lib/permissions";
 import { readDocumentBytes } from "@/lib/document-storage";
 import { formatDate } from "@/lib/utils";
 import { COMPLAINT_ISSUES, COMPLAINT_STATUSES, labelOf } from "@/lib/labels";
@@ -9,7 +9,7 @@ import { COMPLAINT_ISSUES, COMPLAINT_STATUSES, labelOf } from "@/lib/labels";
 export const runtime = "nodejs";
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
-  await requireRole(OPS);
+  await requireRole(OPS, viewIn("quality"));
   const { id } = await context.params;
   const row = await prisma.complaint.findUnique({
     where: { id },

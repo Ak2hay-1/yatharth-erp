@@ -5,14 +5,19 @@ import { NamedSearch } from "@/components/named-search";
 import { adjustStock } from "@/server/purchase";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT, OPS, can } from "@/lib/permissions";
+import { MANAGEMENT, OPS, allowed, editIn } from "@/lib/permissions";
 import { toInputDate } from "@/lib/utils";
 import { WASTE_CAUSES } from "@/lib/labels";
+import { CATALOG_SELECT, pickerItems } from "@/lib/catalog-select";
 
 export default async function AdjustPage() {
-  const user = await requireRole(OPS);
-  const canManage = can(user.role, MANAGEMENT);
-  const items = await prisma.item.findMany({ where: { isActive: true }, orderBy: { name: "asc" } });
+  const user = await requireRole(OPS, editIn("inventory"));
+  const canManage = allowed(user, MANAGEMENT, editIn("masters"));
+  const items = await prisma.item.findMany({
+    where: { isActive: true },
+    select: CATALOG_SELECT,
+    orderBy: { name: "asc" },
+  });
   return (
     <div>
       <PageHeader
@@ -28,7 +33,7 @@ export default async function AdjustPage() {
               placeholder="Type SKU or name"
               create="item"
               canCreate={canManage}
-              items={items}
+              items={pickerItems(items, user)}
             />
           </Field>
           <Field label="Type">

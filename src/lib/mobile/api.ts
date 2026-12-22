@@ -1,6 +1,6 @@
 import type { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { normalizeRole } from "@/lib/permissions";
+import { allowed, normalizeRole, parseAccess, type Need } from "@/lib/permissions";
 import type { SessionUser } from "@/lib/session";
 import { isActionError, isActionRedirect } from "@/lib/run-action";
 import { bearerFrom, verifyMobileToken } from "@/lib/mobile/token";
@@ -27,16 +27,23 @@ export async function userFromBearer(header: string | null | undefined): Promise
   if (!claims) return null;
   const user = await prisma.user.findUnique({
     where: { id: claims.sub },
-    select: { id: true, name: true, email: true, role: true, active: true },
+    select: { id: true, name: true, email: true, role: true, access: true, active: true },
   });
   if (!user || !user.active) return null;
-  return { id: user.id, name: user.name, email: user.email, role: normalizeRole(user.role) };
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: normalizeRole(user.role),
+    access: parseAccess(user.access),
+  };
 }
 
-export async function requireApiUser(request: Request, roles?: Role[]): Promise<SessionUser> {
+/** Roles let through, plus limited staff who hold the named section. No roles: any signed-in user. */
+export async function requireApiUser(request: Request, roles?: Role[], need?: Need): Promise<SessionUser> {
   const user = await userFromBearer(request.headers.get("authorization"));
   if (!user) throw new ApiError(401, "Please sign in again");
-  if (roles && !roles.includes(user.role)) throw new ApiError(403, "Your role can't do this");
+  if (roles && !allowed(user, roles, need)) throw new ApiError(403, "Your role can't do this");
   return user;
 }
 

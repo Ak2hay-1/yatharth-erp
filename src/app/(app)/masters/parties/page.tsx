@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireUser } from "@/lib/session";
-import { can, MANAGEMENT } from "@/lib/permissions";
+import { requireRole } from "@/lib/session";
+import { ALL_ROLES, MANAGEMENT, allowed, editIn, viewIn } from "@/lib/permissions";
 import { Card, PageHeader, Table, Td, Th, LinkButton, Badge, Empty } from "@/components/ui";
 import { ListFilters } from "@/components/list-filters";
 import { ListPager, SortLink } from "@/components/list-pager";
@@ -17,8 +17,8 @@ export default async function PartiesPage({
 }: {
   searchParams: Promise<{ q?: string; page?: string; sort?: string; dir?: string; inactive?: string }>;
 }) {
-  const user = await requireUser();
-  const canManage = can(user.role, MANAGEMENT);
+  const user = await requireRole(ALL_ROLES, viewIn("masters"));
+  const canManage = allowed(user, MANAGEMENT, editIn("masters"));
   const sp = await searchParams;
   const { q } = parseListQuery(sp);
   const page = parsePage(sp.page);

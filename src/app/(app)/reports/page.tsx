@@ -4,6 +4,8 @@ import { Card, PageHeader, Table, Td, Th, Empty, Badge, LinkButton } from "@/com
 import { addDays, endOfDayIst, formatDate, money, qty, round2, startOfTodayIst } from "@/lib/utils";
 import { getMentorKpis } from "@/server/kpis";
 import { labelOf, WASTE_CAUSES } from "@/lib/labels";
+import { requireRole } from "@/lib/session";
+import { ALL_ROLES, viewIn } from "@/lib/permissions";
 
 function ExportLink({ kind, label = "Download CSV" }: { kind: string; label?: string }) {
   return (
@@ -18,6 +20,8 @@ export default async function ReportsPage({
 }: {
   searchParams: Promise<{ unallocated?: string }>;
 }) {
+  // Staff have no menu link here, but could always open the page by its address.
+  await requireRole(ALL_ROLES, viewIn("reports"));
   const unallocatedOnly = (await searchParams).unallocated === "1";
   const start = startOfTodayIst();
   const end = endOfDayIst(start);

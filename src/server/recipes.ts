@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import type { ContentLocale } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT } from "@/lib/permissions";
+import { MANAGEMENT, SUPER_ADMIN_ONLY, editIn } from "@/lib/permissions";
 import { entryUnitsFor, normalizeUnit, toBaseUnit } from "@/lib/units";
 import { parseNum, requiredString } from "@/lib/utils";
 import { runAction } from "@/lib/run-action";
+import { runDelete } from "@/server/deletion";
 
 type Line = { itemId: string; qty: number };
 
@@ -49,7 +50,7 @@ async function parseLines(formData: FormData): Promise<Line[]> {
 
 export async function createRecipe(formData: FormData) {
   return runAction(async () => {
-  await requireRole(MANAGEMENT);
+  await requireRole(MANAGEMENT, editIn("recipes"));
   const finishedItemId = requiredString(formData.get("finishedItemId"), "Finished product");
   const existing = await prisma.recipe.findUnique({ where: { finishedItemId } });
   if (existing) throw new Error("A recipe already exists for this product");
@@ -70,7 +71,7 @@ export async function createRecipe(formData: FormData) {
 
 export async function updateRecipe(id: string, formData: FormData) {
   return runAction(async () => {
-  await requireRole(MANAGEMENT);
+  await requireRole(MANAGEMENT, editIn("recipes"));
   const lines = await parseLines(formData);
   await prisma.$transaction([
     prisma.recipeLine.deleteMany({ where: { recipeId: id } }),
@@ -91,10 +92,8 @@ export async function updateRecipe(id: string, formData: FormData) {
 
 export async function deleteRecipe(id: string) {
   return runAction(async () => {
-    await requireRole(MANAGEMENT);
-    const used = await prisma.workOrder.count({ where: { recipeId: id } });
-    if (used > 0) throw new Error("This recipe has work orders and cannot be deleted");
-    await prisma.recipe.delete({ where: { id } });
+    const actor = await requireRole(SUPER_ADMIN_ONLY);
+    await runDelete([{ kind: "recipe", id }], actor);
     revalidatePath("/masters/recipes");
     return { redirectTo: "/masters/recipes" };
   });
@@ -102,7 +101,7 @@ export async function deleteRecipe(id: string) {
 
 export async function saveRecipeTranslation(recipeId: string, formData: FormData) {
   return runAction(async () => {
-  await requireRole(MANAGEMENT);
+  await requireRole(MANAGEMENT, editIn("recipes"));
   const locale = parseLocale(formData.get("locale"));
   const map: Record<string, string> = {};
   for (const [key, value] of formData.entries()) {

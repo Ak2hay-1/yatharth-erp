@@ -1,12 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { OPS } from "@/lib/permissions";
+import { OPS, viewIn } from "@/lib/permissions";
 import { readDocumentBytes } from "@/lib/document-storage";
 
 export const runtime = "nodejs";
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
-  await requireRole(OPS);
+  await requireRole(OPS, viewIn("quality"));
   const { id } = await context.params;
   const row = await prisma.complaintAttachment.findUnique({ where: { id } });
   if (!row) return new Response("Not found", { status: 404 });

@@ -7,18 +7,19 @@ import { createSalesOrder } from "@/server/sales";
 import { getStockHints } from "@/server/stock";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT, OPS, can } from "@/lib/permissions";
+import { MANAGEMENT, OPS, allowed, editIn } from "@/lib/permissions";
 import { toInputDate } from "@/lib/utils";
 import { ORDER_KINDS } from "@/lib/labels";
 import { SELLABLE_TYPES } from "@/lib/divisions";
+import { CATALOG_SELECT, pickerItems } from "@/lib/catalog-select";
 
 export default async function NewSalesOrderPage({
   searchParams,
 }: {
   searchParams: Promise<{ customerId?: string; kind?: string }>;
 }) {
-  const user = await requireRole(OPS);
-  const canManage = can(user.role, MANAGEMENT);
+  const user = await requireRole(OPS, editIn("sales"));
+  const canManage = allowed(user, MANAGEMENT, editIn("masters"));
   const sp = await searchParams;
   const [customers, items, stockHints] = await Promise.all([
     prisma.party.findMany({
@@ -28,6 +29,7 @@ export default async function NewSalesOrderPage({
     }),
     prisma.item.findMany({
       where: { isActive: true, type: { in: SELLABLE_TYPES } },
+      select: CATALOG_SELECT,
       orderBy: { name: "asc" },
     }),
     getStockHints(),
@@ -82,7 +84,7 @@ export default async function NewSalesOrderPage({
               <Input name="notes" />
             </Field>
           </div>
-          <LineEditor items={items} showStock stockHints={stockHints} canCreate={canManage} defaultType="FINISHED" />
+          <LineEditor items={pickerItems(items, user)} showStock stockHints={stockHints} canCreate={canManage} defaultType="FINISHED" />
           <SubmitButton>Save draft order</SubmitButton>
         </ActionForm>
       </Card>

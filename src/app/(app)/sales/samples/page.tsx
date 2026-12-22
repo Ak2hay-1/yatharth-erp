@@ -4,12 +4,17 @@ import { Card, PageHeader, Table, Td, Th, LinkButton, StatusBadge, Empty, Badge 
 import { formatDate, monthBoundsIst } from "@/lib/utils";
 import { labelOf, ORDER_KINDS } from "@/lib/labels";
 import { KPI_TARGETS } from "@/lib/labels";
+import { requireRole } from "@/lib/session";
+import { MANAGEMENT, OPS, allowed, editIn, viewIn } from "@/lib/permissions";
 
 export default async function SamplesPage({
   searchParams,
 }: {
   searchParams: Promise<{ page?: string }>;
 }) {
+  const user = await requireRole(OPS, viewIn("sales"));
+  const canEdit = allowed(user, OPS, editIn("sales"));
+  const canManage = allowed(user, MANAGEMENT, editIn("masters"));
   const page = Math.max(1, Number((await searchParams).page) || 1);
   const pageSize = 40;
   const { start: monthStart } = monthBoundsIst();
@@ -64,10 +69,12 @@ export default async function SamplesPage({
         subtitle={`Acquisition funnel toward ${KPI_TARGETS.newCustomersPerMonth} new B2B customers / month.`}
         actions={
           <>
-            <LinkButton href="/sales/orders/new?kind=SAMPLE" variant="secondary">
-              New sample
-            </LinkButton>
-            <LinkButton href="/masters/parties/new?lifecycle=PROSPECT">New prospect</LinkButton>
+            {canEdit ? (
+              <LinkButton href="/sales/orders/new?kind=SAMPLE" variant="secondary">
+                New sample
+              </LinkButton>
+            ) : null}
+            {canManage ? <LinkButton href="/masters/parties/new?lifecycle=PROSPECT">New prospect</LinkButton> : null}
           </>
         }
       />
@@ -112,18 +119,24 @@ export default async function SamplesPage({
                 {prospects.map((p) => (
                   <tr key={p.id}>
                     <Td>
-                      <Link href={`/masters/parties/${p.id}`} className="font-medium hover:text-saffron">
-                        {p.name}
-                      </Link>
+                      {canManage ? (
+                        <Link href={`/masters/parties/${p.id}`} className="font-medium hover:text-saffron">
+                          {p.name}
+                        </Link>
+                      ) : (
+                        <span className="font-medium">{p.name}</span>
+                      )}
                     </Td>
                     <Td>{p.city || "—"}</Td>
                     <Td>
-                      <Link
-                        href={`/sales/orders/new?customerId=${p.id}&kind=SAMPLE`}
-                        className="text-sm text-saffron hover:underline"
-                      >
-                        Send sample
-                      </Link>
+                      {canEdit ? (
+                        <Link
+                          href={`/sales/orders/new?customerId=${p.id}&kind=SAMPLE`}
+                          className="text-sm text-saffron hover:underline"
+                        >
+                          Send sample
+                        </Link>
+                      ) : null}
                     </Td>
                   </tr>
                 ))}

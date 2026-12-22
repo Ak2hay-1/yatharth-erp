@@ -6,8 +6,14 @@ import { cancelWorkOrder, produceBatch, reverseWorkOrder, startWorkOrder } from 
 import { getStockHints } from "@/server/stock";
 import { ActionForm } from "@/components/action-form";
 import { addDays, formatDate, qty, toInputDate } from "@/lib/utils";
+import { requireRole } from "@/lib/session";
+import { DeleteLink } from "@/components/delete-link";
+import { OPS, allowed, editIn, viewIn } from "@/lib/permissions";
 
 export default async function WorkOrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireRole(OPS, viewIn("production"));
+  const canEdit = allowed(user, OPS, editIn("production"));
+  const canCancel = allowed(user, OPS);
   const { id } = await params;
   const wo = await prisma.workOrder.findUnique({
     where: { id },
@@ -26,7 +32,10 @@ export default async function WorkOrderDetailPage({ params }: { params: Promise<
         title={wo.number}
         subtitle={`${wo.recipe.finishedItem.name} · planned ${qty(wo.plannedQty, wo.recipe.finishedItem.unit)}`}
         actions={
-          <StatusBadge status={wo.status} label={wo.status === "CONFIRMED" ? "In progress" : undefined} />
+          <>
+            <StatusBadge status={wo.status} label={wo.status === "CONFIRMED" ? "In progress" : undefined} />
+            <DeleteLink user={user} kind="workOrder" id={wo.id} />
+          </>
         }
       />
       <div className="grid gap-4 xl:grid-cols-2">
@@ -64,7 +73,7 @@ export default async function WorkOrderDetailPage({ params }: { params: Promise<
             </tbody>
           </Table>
         </Card>
-        {wo.status === "DRAFT" ? (
+        {canEdit && wo.status === "DRAFT" ? (
           <Card className="p-5">
             <h2 className="font-display mb-3 text-xl">Start production</h2>
             <p className="mb-4 text-sm text-muted">
@@ -74,12 +83,14 @@ export default async function WorkOrderDetailPage({ params }: { params: Promise<
               <SubmitButton>Start</SubmitButton>
             </ActionForm>
             <div className="mt-4">
-              <ActionForm action={cancelWorkOrder.bind(null, wo.id)}>
-                <SubmitButton variant="danger">Cancel work order</SubmitButton>
-              </ActionForm>
+              {canCancel ? (
+                <ActionForm action={cancelWorkOrder.bind(null, wo.id)}>
+                  <SubmitButton variant="danger">Cancel work order</SubmitButton>
+                </ActionForm>
+              ) : null}
             </div>
           </Card>
-        ) : wo.status === "CONFIRMED" ? (
+        ) : canEdit && wo.status === "CONFIRMED" ? (
           <Card className="p-5">
             <h2 className="font-display mb-3 text-xl">Produce batch</h2>
             <ActionForm action={produceBatch} className="space-y-3">
@@ -127,14 +138,17 @@ export default async function WorkOrderDetailPage({ params }: { params: Promise<
               <SubmitButton>Complete production</SubmitButton>
             </ActionForm>
             <div className="mt-4">
-              <ActionForm action={cancelWorkOrder.bind(null, wo.id)}>
-                <SubmitButton variant="danger">Cancel work order</SubmitButton>
-              </ActionForm>
+              {canCancel ? (
+                <ActionForm action={cancelWorkOrder.bind(null, wo.id)}>
+                  <SubmitButton variant="danger">Cancel work order</SubmitButton>
+                </ActionForm>
+              ) : null}
             </div>
           </Card>
         ) : (
           <Card className="p-5">
             <h2 className="font-display mb-3 text-xl">Batches</h2>
+            {wo.batches.length === 0 ? <p className="text-sm text-muted">Nothing produced yet.</p> : null}
             {wo.batches.map((b) => (
               <p key={b.id} className="text-sm">
                 <a className="text-saffron" href={`/production/batches/${b.id}`}>
@@ -144,7 +158,7 @@ export default async function WorkOrderDetailPage({ params }: { params: Promise<
                 {b.status === "CANCELLED" ? " · reversed" : ""}
               </p>
             ))}
-            {wo.status === "COMPLETED" ? (
+            {canCancel && wo.status === "COMPLETED" ? (
               <div className="mt-4">
                 <ActionForm action={reverseWorkOrder.bind(null, wo.id)}>
                   <SubmitButton variant="danger">Reverse production</SubmitButton>

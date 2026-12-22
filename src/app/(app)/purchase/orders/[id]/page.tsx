@@ -11,13 +11,17 @@ import {
   updatePurchaseOrder,
 } from "@/server/purchase";
 import { formatDate, money, qty, toInputDate } from "@/lib/utils";
-import { requireUser } from "@/lib/session";
-import { MANAGEMENT, can } from "@/lib/permissions";
+import { requireRole } from "@/lib/session";
+import { MANAGEMENT, OPS, allowed, editIn, viewIn } from "@/lib/permissions";
 import { PURCHASABLE_TYPES } from "@/lib/divisions";
+import { DeleteLink } from "@/components/delete-link";
+import { CATALOG_SELECT } from "@/lib/catalog-select";
 
 export default async function PODetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const user = await requireUser();
-  const canManage = can(user.role, MANAGEMENT);
+  const user = await requireRole(OPS, viewIn("purchase"));
+  const canEdit = allowed(user, OPS, editIn("purchase"));
+  const canCancel = allowed(user, OPS);
+  const canManage = allowed(user, MANAGEMENT, editIn("masters"));
   const { id } = await params;
   const po = await prisma.purchaseOrder.findUnique({
     where: { id },
@@ -25,7 +29,8 @@ export default async function PODetailPage({ params }: { params: Promise<{ id: s
   });
   if (!po) notFound();
 
-  const [suppliers, items] = po.status === "DRAFT"
+  const editing = po.status === "DRAFT" && canEdit;
+  const [suppliers, items] = editing
     ? await Promise.all([
         prisma.party.findMany({
           where: { isActive: true, kind: { in: ["SUPPLIER", "BOTH"] } },
@@ -33,6 +38,7 @@ export default async function PODetailPage({ params }: { params: Promise<{ id: s
         }),
         prisma.item.findMany({
           where: { isActive: true, type: { in: PURCHASABLE_TYPES } },
+          select: CATALOG_SELECT,
           orderBy: { name: "asc" },
         }),
       ])
@@ -53,18 +59,21 @@ export default async function PODetailPage({ params }: { params: Promise<{ id: s
             <StatusBadge status={po.status} />
             {po.status === "CONFIRMED" || po.status === "COMPLETED" ? (
               <>
-                {po.status === "CONFIRMED" ? (
+                {canEdit && po.status === "CONFIRMED" ? (
                   <LinkButton href={`/purchase/grn/new?poId=${po.id}`}>Create GRN</LinkButton>
                 ) : null}
-                <ActionForm action={cancelPurchaseOrder.bind(null, po.id)}>
-                  <SubmitButton variant="danger">{po.status === "COMPLETED" ? "Reverse PO" : "Cancel PO"}</SubmitButton>
-                </ActionForm>
+                {canCancel ? (
+                  <ActionForm action={cancelPurchaseOrder.bind(null, po.id)}>
+                    <SubmitButton variant="danger">{po.status === "COMPLETED" ? "Reverse PO" : "Cancel PO"}</SubmitButton>
+                  </ActionForm>
+                ) : null}
               </>
             ) : null}
+            <DeleteLink user={user} kind="purchaseOrder" id={po.id} />
           </>
         }
       />
-      {po.status === "DRAFT" ? (
+      {editing ? (
         <Card className="p-6">
           <ActionForm action={updatePurchaseOrder.bind(null, po.id)} className="space-y-5">
             <div className="grid gap-4 md:grid-cols-3">
@@ -106,9 +115,11 @@ export default async function PODetailPage({ params }: { params: Promise<{ id: s
             <ActionForm action={confirmPurchaseOrder.bind(null, po.id)}>
               <SubmitButton>Confirm PO</SubmitButton>
             </ActionForm>
-            <ActionForm action={cancelPurchaseOrder.bind(null, po.id)}>
-              <SubmitButton variant="danger">Cancel draft</SubmitButton>
-            </ActionForm>
+            {canCancel ? (
+              <ActionForm action={cancelPurchaseOrder.bind(null, po.id)}>
+                <SubmitButton variant="danger">Cancel draft</SubmitButton>
+              </ActionForm>
+            ) : null}
           </div>
         </Card>
       ) : (

@@ -27,9 +27,14 @@ export default async function SettingsPage({
         title="Company setup"
         subtitle="Turn on Charge GST only when you have a GSTIN — tax invoices follow that setting."
         actions={
-          <LinkButton href="/settings/users" variant="secondary">
-            Users
-          </LinkButton>
+          <div className="flex flex-wrap gap-2">
+            <LinkButton href="/settings/users" variant="secondary">
+              Staff &amp; users
+            </LinkButton>
+            <LinkButton href="/settings/clear" variant="secondary">
+              Clear all data
+            </LinkButton>
+          </div>
         }
       />
       {saved === "sync-publish" ? (

@@ -6,13 +6,14 @@ import { NamedSearch } from "@/components/named-search";
 import { createPurchaseOrder } from "@/server/purchase";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT, OPS, can } from "@/lib/permissions";
+import { MANAGEMENT, OPS, allowed, editIn } from "@/lib/permissions";
 import { toInputDate } from "@/lib/utils";
 import { PURCHASABLE_TYPES } from "@/lib/divisions";
+import { CATALOG_SELECT } from "@/lib/catalog-select";
 
 export default async function NewPOPage() {
-  const user = await requireRole(OPS);
-  const canManage = can(user.role, MANAGEMENT);
+  const user = await requireRole(OPS, editIn("purchase"));
+  const canManage = allowed(user, MANAGEMENT, editIn("masters"));
   const [suppliers, items] = await Promise.all([
     prisma.party.findMany({
       where: { isActive: true, kind: { in: ["SUPPLIER", "BOTH"] } },
@@ -20,6 +21,7 @@ export default async function NewPOPage() {
     }),
     prisma.item.findMany({
       where: { isActive: true, type: { in: PURCHASABLE_TYPES } },
+      select: CATALOG_SELECT,
       orderBy: { name: "asc" },
     }),
   ]);

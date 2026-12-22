@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from "crypto";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { readAppSetting, writeAppSetting } from "@/lib/app-settings";
 import { readDocumentBytes } from "@/lib/document-storage";
@@ -308,6 +309,65 @@ async function pushProducts(settings: WebsiteSyncSettings, items?: CatalogItem[]
   return catalog;
 }
 
+type HiddenProduct = { sku: string; name: string; category: "veg" | "non-veg" };
+
+/**
+ * The website keeps its own copy of each product and only hides one when told it is inactive.
+ * Once an item is deleted here there is nothing left to send, so queue its last "inactive" message.
+ */
+export async function queueWebsiteHide(
+  items: { sku: string; name: string; lane: string; label?: { vegNonVeg: string } | null }[],
+) {
+  const settings = await readWebsiteSyncSettings();
+  if (!settings.enabled || !items.length) return 0;
+  await prisma.websiteSyncQueueItem.createMany({
+    data: items.map((item) => {
+      const hidden: HiddenProduct = {
+        sku: item.sku,
+        name: item.name,
+        category: toCategory(item.lane, item.label?.vegNonVeg, item),
+      };
+      return { id: randomBytes(8).toString("hex"), kind: "hide", ref: JSON.stringify(hidden) };
+    }),
+  });
+  return items.length;
+}
+
+function hiddenProduct(ref: string): HiddenProduct | null {
+  try {
+    const v = JSON.parse(ref) as Partial<HiddenProduct>;
+    if (!v.sku || !v.name) return null;
+    return { sku: v.sku, name: v.name, category: v.category === "non-veg" ? "non-veg" : "veg" };
+  } catch {
+    return null;
+  }
+}
+
+/** Drop queued "hide" messages for products that are back in the ERP. */
+export async function dropWebsiteHide(db: Prisma.TransactionClient, skus: Set<string>) {
+  const queued = await db.websiteSyncQueueItem.findMany({ where: { kind: "hide" } });
+  const back = queued.filter((q) => skus.has(hiddenProduct(q.ref)?.sku ?? "")).map((q) => q.id);
+  if (back.length) await db.websiteSyncQueueItem.deleteMany({ where: { id: { in: back } } });
+}
+
+/** Hide queued products on the website, except any SKU that has since been added again. */
+async function pushHidden(settings: WebsiteSyncSettings, queue: WebsiteSyncQueueItem[], catalog: CatalogItem[]) {
+  const live = new Set(catalog.map((item) => item.sku));
+  const gone = new Map<string, HiddenProduct>();
+  for (const job of queue) {
+    const product = job.kind === "hide" ? hiddenProduct(job.ref) : null;
+    if (product && !live.has(product.sku)) gone.set(product.sku, product);
+  }
+  if (!gone.size) return 0;
+  const body = JSON.stringify({
+    products: [...gone.values()].map((p) => ({ ...p, usp: 0, rateB2b: 0, isActive: false })),
+  });
+  const res = await signedFetch(settings, "POST", "/v1/sync/products", body);
+  const data = await readJsonSafe(res);
+  if (!res.ok) throw new Error(`Hiding products failed (${res.status}): ${JSON.stringify(data)}`);
+  return gone.size;
+}
+
 async function clearAssets(settings: WebsiteSyncSettings, sku: string) {
   const res = await signedFetch(settings, "DELETE", `/v1/sync/assets/${encodeURIComponent(sku)}`, "");
   if (res.status === 404) return;
@@ -375,6 +435,7 @@ export async function publishWebsiteCatalog() {
   try {
     await pushCompany(settings);
     const catalog = await pushProducts(settings);
+    await pushHidden(settings, await readQueue(), catalog);
     let missing = 0;
     for (const item of catalog) {
       missing += await pushAssetsForItem(settings, item);
@@ -422,6 +483,7 @@ export async function flushWebsiteSyncQueue(reason: "scheduled" | "manual" = "ma
   try {
     const hasCompany = queue.some((q) => q.kind === "company");
     const hasProducts = queue.some((q) => q.kind === "products");
+    const hasHidden = queue.some((q) => q.kind === "hide");
     const assetSkus = [...new Set(queue.filter((q) => q.kind === "asset" && q.ref).map((q) => q.ref))];
 
     if (hasCompany) {
@@ -429,13 +491,14 @@ export async function flushWebsiteSyncQueue(reason: "scheduled" | "manual" = "ma
       flushed += 1;
     }
     let catalog: CatalogItem[] | undefined;
-    if (hasProducts || assetSkus.length) {
+    if (hasProducts || hasHidden || assetSkus.length) {
       catalog = await loadFinishedCatalog();
     }
     if (hasProducts) {
       await pushProducts(settings, catalog);
       flushed += 1;
     }
+    if (hasHidden) flushed += await pushHidden(settings, queue, catalog ?? []);
     for (const sku of assetSkus) {
       const item = catalog?.find((c) => c.sku === sku);
       if (!item) continue;

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { PackType, ProductLane, SkuTier, VegMark } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { MANAGEMENT } from "@/lib/permissions";
+import { MANAGEMENT, editIn } from "@/lib/permissions";
 import { requireRole } from "@/lib/session";
 import { parseNum, requiredString } from "@/lib/utils";
 import { runAction } from "@/lib/run-action";
@@ -79,7 +79,7 @@ function revalidateCatalog(itemId?: string) {
 
 export async function createWebsiteCatalogProduct(formData: FormData) {
   return runAction(async () => {
-    await requireRole(MANAGEMENT);
+    await requireRole(MANAGEMENT, editIn("catalog"));
     const data = catalogItemData(formData);
     const { vegNonVeg, servingsPerPack, ...itemFields } = data;
 
@@ -98,7 +98,7 @@ export async function createWebsiteCatalogProduct(formData: FormData) {
 
 export async function updateWebsiteCatalogProduct(id: string, formData: FormData) {
   return runAction(async () => {
-    await requireRole(MANAGEMENT);
+    await requireRole(MANAGEMENT, editIn("catalog"));
     const existing = await prisma.item.findUnique({ where: { id }, select: { id: true, type: true } });
     if (!existing || existing.type !== "FINISHED") {
       throw new Error("Finished catalog product required.");

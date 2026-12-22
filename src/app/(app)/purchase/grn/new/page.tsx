@@ -3,14 +3,14 @@ import { GrnForm } from "@/components/grn-form";
 import { createGoodsReceipt } from "@/server/purchase";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { OPS } from "@/lib/permissions";
+import { OPS, editIn } from "@/lib/permissions";
 
 export default async function NewGrnPage({
   searchParams,
 }: {
   searchParams: Promise<{ poId?: string }>;
 }) {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("purchase"));
   const { poId } = await searchParams;
   const pos = await prisma.purchaseOrder.findMany({
     where: { status: "CONFIRMED" },

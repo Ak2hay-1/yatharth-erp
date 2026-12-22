@@ -6,11 +6,12 @@ import { ActionForm } from "@/components/action-form";
 import { setItemActive, updateItem } from "@/server/items";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT } from "@/lib/permissions";
+import { MANAGEMENT, editIn } from "@/lib/permissions";
 import { listNavBrands } from "@/server/brand-section";
+import { DeleteLink } from "@/components/delete-link";
 
 export default async function EditItemPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireRole(MANAGEMENT);
+  const user = await requireRole(MANAGEMENT, editIn("masters"));
   const { id } = await params;
   const [item, activeBrands] = await Promise.all([prisma.item.findUnique({ where: { id } }), listNavBrands()]);
   if (!item) notFound();
@@ -28,9 +29,12 @@ export default async function EditItemPage({ params }: { params: Promise<{ id: s
         title={item.name}
         subtitle={item.sku}
         actions={
-          <ActionForm action={setItemActive.bind(null, item.id, !item.isActive)}>
-            <SubmitButton variant="secondary">{item.isActive ? "Deactivate" : "Reactivate"}</SubmitButton>
-          </ActionForm>
+          <>
+            <ActionForm action={setItemActive.bind(null, item.id, !item.isActive)}>
+              <SubmitButton variant="secondary">{item.isActive ? "Deactivate" : "Reactivate"}</SubmitButton>
+            </ActionForm>
+            <DeleteLink user={user} kind="item" id={item.id} />
+          </>
         }
       />
       <Card className="p-6">

@@ -1,6 +1,6 @@
 import type { ItemType, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { OPS } from "@/lib/permissions";
+import { OPS, viewIn } from "@/lib/permissions";
 import { getStockHints } from "@/server/stock";
 import { handle, json, requireApiUser } from "@/lib/mobile/api";
 
@@ -11,7 +11,7 @@ const TYPES: ItemType[] = ["RAW", "PACKING", "FINISHED", "TRADED"];
 /** Stock on hand per active item (unexpired lots), with nearest expiry. ?q=&type=&low=1 */
 export async function GET(request: Request) {
   return handle(async () => {
-    await requireApiUser(request, OPS);
+    await requireApiUser(request, OPS, viewIn("inventory"));
     const url = new URL(request.url);
     const q = (url.searchParams.get("q") ?? "").trim();
     const type = url.searchParams.get("type") as ItemType | null;

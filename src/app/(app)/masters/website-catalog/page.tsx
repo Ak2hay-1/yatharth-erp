@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { can, MANAGEMENT, SUPER_ADMIN_ONLY } from "@/lib/permissions";
+import { MANAGEMENT, allowed, editIn, isSuperAdmin, viewIn } from "@/lib/permissions";
 import { Badge, Card, Empty, LinkButton, PageHeader, Table, Td, Th } from "@/components/ui";
 import { ListFilters } from "@/components/list-filters";
 import { ListPager } from "@/components/list-pager";
@@ -18,8 +18,9 @@ export default async function WebsiteCatalogPage({
 }: {
   searchParams: Promise<{ q?: string; page?: string }>;
 }) {
-  const user = await requireRole(MANAGEMENT);
-  const canPublish = can(user.role, SUPER_ADMIN_ONLY);
+  const user = await requireRole(MANAGEMENT, viewIn("catalog"));
+  const canPublish = isSuperAdmin(user);
+  const canEdit = allowed(user, MANAGEMENT, editIn("catalog"));
   const sp = await searchParams;
   const { q } = parseListQuery(sp);
   const page = parsePage(sp.page);
@@ -58,7 +59,7 @@ export default async function WebsiteCatalogPage({
       <PageHeader
         title="Website catalog"
         subtitle="Add finished products with pack shots and website prices in one place."
-        actions={<LinkButton href="/masters/website-catalog/new">Add catalog product</LinkButton>}
+        actions={canEdit ? <LinkButton href="/masters/website-catalog/new">Add catalog product</LinkButton> : undefined}
       />
 
       <Card className="mb-4 p-4">
@@ -113,12 +114,16 @@ export default async function WebsiteCatalogPage({
                   return (
                     <tr key={item.id}>
                       <Td>
-                        <Link
-                          href={`/masters/website-catalog/${item.id}`}
-                          className="font-medium hover:text-saffron"
-                        >
-                          {item.sku}
-                        </Link>
+                        {canEdit ? (
+                          <Link
+                            href={`/masters/website-catalog/${item.id}`}
+                            className="font-medium hover:text-saffron"
+                          >
+                            {item.sku}
+                          </Link>
+                        ) : (
+                          <span className="font-medium">{item.sku}</span>
+                        )}
                       </Td>
                       <Td>{item.name}</Td>
                       <Td>{labelOf(PRODUCT_LANES, item.lane)}</Td>

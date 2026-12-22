@@ -5,6 +5,8 @@ import { Card, PageHeader, Table, Td, Th, LinkButton, Empty, Badge } from "@/com
 import { formatDate } from "@/lib/utils";
 import { formatFileSize } from "@/lib/document-storage";
 import { DOCUMENT_TAGS, labelOf } from "@/lib/labels";
+import { requireRole } from "@/lib/session";
+import { OPS, allowed, editIn, viewIn } from "@/lib/permissions";
 
 const META: Record<
   DocumentCategory,
@@ -27,6 +29,8 @@ const META: Record<
 };
 
 export async function PlantDocumentList({ category }: { category: DocumentCategory }) {
+  const user = await requireRole(OPS, viewIn("quality"));
+  const canEdit = allowed(user, OPS, editIn("quality"));
   const meta = META[category];
   const rows = await prisma.plantDocument.findMany({
     where: { category },
@@ -38,7 +42,7 @@ export async function PlantDocumentList({ category }: { category: DocumentCatego
       <PageHeader
         title={meta.title}
         subtitle={meta.subtitle}
-        actions={<LinkButton href={`${meta.href}/new`}>{meta.action}</LinkButton>}
+        actions={canEdit ? <LinkButton href={`${meta.href}/new`}>{meta.action}</LinkButton> : undefined}
       />
       <Card className="p-2">
         {rows.length === 0 ? (

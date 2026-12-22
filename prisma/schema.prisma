@@ -12,6 +12,8 @@ enum Role {
   SUPER_ADMIN
   ADMIN
   STAFF
+  /// Opens only the sections listed in User.access.
+  LIMITED
 }
 
 enum ItemType {
@@ -148,6 +150,8 @@ model User {
   email        String          @unique
   passwordHash String
   role         Role            @default(STAFF)
+  /// Section access for LIMITED users, e.g. {"sales":"edit","inventory":"view"}. Ignored for other roles.
+  access       Json            @default("{}")
   active       Boolean         @default(true)
   createdAt    DateTime        @default(now())
   documents    PlantDocument[]
@@ -814,4 +818,21 @@ model WebsiteSyncQueueItem {
   createdAt DateTime @default(now())
 
   @@index([kind, ref])
+}
+
+/// A full copy of every record the Super Admin deletes, so a wrong delete can be looked up or put back.
+model DeletionLog {
+  id        String   @id @default(cuid())
+  /// Same value for everything removed by one confirm.
+  groupId   String
+  kind      String
+  recordId  String
+  label     String
+  data      Json
+  userId    String
+  userName  String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([kind, recordId])
 }

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT, FINANCE, can } from "@/lib/permissions";
+import { FINANCE, MANAGEMENT, allowed, editIn, isSuperAdmin, viewIn } from "@/lib/permissions";
 import { Card, Field, Input, PageHeader, LinkButton, Button } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { ActionForm } from "@/components/action-form";
@@ -23,8 +23,8 @@ export default async function CostingDetailPage({
   params: Promise<{ itemId: string }>;
   searchParams: Promise<{ saved?: string }>;
 }) {
-  const user = await requireRole(FINANCE);
-  const canEdit = can(user.role, MANAGEMENT);
+  const user = await requireRole(FINANCE, viewIn("catalog"));
+  const canEdit = allowed(user, MANAGEMENT, editIn("catalog"));
   const { itemId } = await params;
   const saved = (await searchParams).saved;
   const item = await prisma.item.findUnique({
@@ -162,7 +162,7 @@ export default async function CostingDetailPage({
                       {fmtSize(a.sizeBytes)} · {formatDate(a.createdAt)}
                     </div>
                   </div>
-                  {canEdit ? (
+                  {isSuperAdmin(user) ? (
                     <ActionForm action={deleteCostAttachment.bind(null, a.id)}>
                       <Button type="submit" variant="danger">
                         Delete
