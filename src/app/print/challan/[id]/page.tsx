@@ -1,11 +1,12 @@
-import { requireUser } from "@/lib/session";
+import { requireRole } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { formatDate, qty } from "@/lib/utils";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/print-button";
+import { ALL_ROLES, viewIn } from "@/lib/permissions";
 
 export default async function PrintChallanPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser();
+  await requireRole(ALL_ROLES, viewIn("sales"));
   const { id } = await params;
   const [company, dc] = await Promise.all([
     prisma.company.findUnique({ where: { id: "default" } }),

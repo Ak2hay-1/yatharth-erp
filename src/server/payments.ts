@@ -4,14 +4,15 @@ import { revalidatePath } from "next/cache";
 import type { PaymentDirection, PaymentMode } from "@prisma/client";
 import { prisma, withTransaction } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { FINANCE } from "@/lib/permissions";
+import { FINANCE, SUPER_ADMIN_ONLY, editIn } from "@/lib/permissions";
 import { parseNum, requireCalendarDate, requiredString, round2 } from "@/lib/utils";
 import { nextNumberTx } from "@/server/numbers";
 import { runAction } from "@/lib/run-action";
+import { runDelete } from "@/server/deletion";
 
 export async function recordPayment(formData: FormData) {
   return runAction(async () => {
-  await requireRole(FINANCE);
+  await requireRole(FINANCE, editIn("money"));
   const direction = requiredString(formData.get("direction"), "Direction") as PaymentDirection;
   const partyId = requiredString(formData.get("partyId"), "Party");
   const amount = parseNum(formData.get("amount"));
@@ -78,31 +79,11 @@ export async function recordPayment(formData: FormData) {
   });
 }
 
+/** Payments have no cancelled state, so voiding one deletes it. Super Admin only. */
 export async function voidPayment(id: string) {
   return runAction(async () => {
-    await requireRole(FINANCE);
-    await withTransaction(async (tx) => {
-      const payment = await tx.payment.findUnique({
-        where: { id },
-        include: { allocations: true },
-      });
-      if (!payment) throw new Error("Payment not found");
-      for (const alloc of payment.allocations) {
-        if (alloc.invoiceId) {
-          await tx.invoice.update({
-            where: { id: alloc.invoiceId },
-            data: { paid: { decrement: alloc.amount } },
-          });
-        }
-        if (alloc.supplierBillId) {
-          await tx.supplierBill.update({
-            where: { id: alloc.supplierBillId },
-            data: { paid: { decrement: alloc.amount } },
-          });
-        }
-      }
-      await tx.payment.delete({ where: { id } });
-    });
+    const actor = await requireRole(SUPER_ADMIN_ONLY);
+    await runDelete([{ kind: "payment", id }], actor);
     revalidatePath("/payments");
     revalidatePath("/purchase/bills");
     revalidatePath("/sales/invoices");

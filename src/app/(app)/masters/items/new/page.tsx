@@ -3,7 +3,7 @@ import { Card, LinkButton, PageHeader } from "@/components/ui";
 import { ItemForm } from "@/components/master-forms";
 import { createItem } from "@/server/items";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT } from "@/lib/permissions";
+import { MANAGEMENT, editIn } from "@/lib/permissions";
 import { ITEM_TYPES } from "@/lib/divisions";
 import { listNavBrands } from "@/server/brand-section";
 
@@ -12,7 +12,7 @@ export default async function NewItemPage({
 }: {
   searchParams: Promise<{ brand?: string; type?: string }>;
 }) {
-  await requireRole(MANAGEMENT);
+  await requireRole(MANAGEMENT, editIn("masters"));
   const sp = await searchParams;
   const brands = await listNavBrands();
   const brandId = brands.some((b) => b.id === sp.brand) ? sp.brand : undefined;

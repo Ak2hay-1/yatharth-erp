@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { FINANCE, MANAGEMENT, can } from "@/lib/permissions";
+import { FINANCE, MANAGEMENT, allowed, editIn, viewIn } from "@/lib/permissions";
 import { Card, PageHeader, Table, Td, Th, Empty } from "@/components/ui";
 import { ListPager } from "@/components/list-pager";
 import { DEFAULT_PAGE_SIZE, pageSkip, parsePage } from "@/lib/list-page";
@@ -13,8 +13,8 @@ export default async function CostingListPage({
 }: {
   searchParams: Promise<{ page?: string }>;
 }) {
-  const user = await requireRole(FINANCE);
-  const canEdit = can(user.role, MANAGEMENT);
+  const user = await requireRole(FINANCE, viewIn("catalog"));
+  const canEdit = allowed(user, MANAGEMENT, editIn("catalog"));
   const page = parsePage((await searchParams).page);
   const query = { page: String(page) };
   const where = { type: "FINISHED" as const, isActive: true };

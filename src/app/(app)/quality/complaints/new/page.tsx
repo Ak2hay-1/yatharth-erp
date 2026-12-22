@@ -5,18 +5,23 @@ import { NamedSearch } from "@/components/named-search";
 import { createComplaint } from "@/server/complaints";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT, OPS, can } from "@/lib/permissions";
+import { MANAGEMENT, OPS, allowed, editIn } from "@/lib/permissions";
 import { COMPLAINT_ISSUES } from "@/lib/labels";
+import { CATALOG_SELECT, pickerItems } from "@/lib/catalog-select";
 
 export default async function NewComplaintPage() {
-  const user = await requireRole(OPS);
-  const canManage = can(user.role, MANAGEMENT);
+  const user = await requireRole(OPS, editIn("quality"));
+  const canManage = allowed(user, MANAGEMENT, editIn("masters"));
   const [customers, items, batches] = await Promise.all([
     prisma.party.findMany({
       where: { isActive: true, kind: { in: ["CUSTOMER", "BOTH"] } },
       orderBy: { name: "asc" },
     }),
-    prisma.item.findMany({ where: { type: "FINISHED", isActive: true }, orderBy: { name: "asc" } }),
+    prisma.item.findMany({
+      where: { type: "FINISHED", isActive: true },
+      select: CATALOG_SELECT,
+      orderBy: { name: "asc" },
+    }),
     prisma.batch.findMany({
       where: { item: { type: "FINISHED" }, qtyOnHand: { gte: 0 } },
       include: { item: true },
@@ -48,7 +53,7 @@ export default async function NewComplaintPage() {
               create="item"
               canCreate={canManage}
               defaultType="FINISHED"
-              items={items}
+              items={pickerItems(items, user)}
             />
           </Field>
           <Field label="Lot">

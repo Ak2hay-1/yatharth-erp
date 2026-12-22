@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { FINANCE } from "@/lib/permissions";
+import { FINANCE, viewIn } from "@/lib/permissions";
 import { Card, PageHeader, Table, Td, Th, Empty, StatusBadge } from "@/components/ui";
 import { ListPager, SortLink } from "@/components/list-pager";
 import { DEFAULT_PAGE_SIZE, pageSkip, parsePage, parseSortDir, parseSortKey } from "@/lib/list-page";
@@ -15,7 +15,7 @@ export default async function BillsPage({
 }: {
   searchParams: Promise<{ page?: string; sort?: string; dir?: string }>;
 }) {
-  await requireRole(FINANCE);
+  await requireRole(FINANCE, viewIn("money"));
   const sp = await searchParams;
   const page = parsePage(sp.page);
   const sort = parseSortKey(sp.sort, SORT_KEYS, "date");

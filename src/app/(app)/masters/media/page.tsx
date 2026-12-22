@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT, OPS, can } from "@/lib/permissions";
+import { MANAGEMENT, OPS, allowed, editIn, isSuperAdmin, viewIn } from "@/lib/permissions";
 import { Card, PageHeader, Empty, Button } from "@/components/ui";
 import { ActionForm } from "@/components/action-form";
 import { MediaPreview } from "@/components/media-preview";
@@ -9,15 +9,17 @@ import { deleteProductAsset } from "@/server/product-assets";
 import { formatDate } from "@/lib/utils";
 import { formatFileSize } from "@/lib/document-storage";
 import { PRODUCT_ASSET_KINDS, labelOf } from "@/lib/labels";
+import { pickerItems } from "@/lib/catalog-select";
 
 export default async function MediaPage({
   searchParams,
 }: {
   searchParams: Promise<{ itemId?: string; page?: string }>;
 }) {
-  const user = await requireRole(OPS);
-  const canManage = can(user.role, MANAGEMENT);
-  const canDelete = canManage;
+  const user = await requireRole(OPS, viewIn("masters", "catalog"));
+  const canUpload = allowed(user, OPS, editIn("masters", "catalog"));
+  const canManage = allowed(user, MANAGEMENT, editIn("masters"));
+  const canDelete = isSuperAdmin(user);
   const sp = await searchParams;
   const filterItemId = sp.itemId;
   const page = Math.max(1, Number(sp.page) || 1);
@@ -56,12 +58,14 @@ export default async function MediaPage({
         subtitle="Marketing pack shots and record-keeping photos linked to SKUs."
       />
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="h-fit p-6">
-          <h2 className="font-display mb-4 text-lg">Upload</h2>
-          <ProductAssetUploadForm items={items} filterItemId={filterItemId} canManage={canManage} />
-        </Card>
+        {canUpload ? (
+          <Card className="h-fit p-6">
+            <h2 className="font-display mb-4 text-lg">Upload</h2>
+            <ProductAssetUploadForm items={pickerItems(items, user)} filterItemId={filterItemId} canManage={canManage} />
+          </Card>
+        ) : null}
 
-        <div className="lg:col-span-2">
+        <div className={canUpload ? "lg:col-span-2" : "lg:col-span-3"}>
           <Card className="p-4">
             {assets.length === 0 ? (
               <Empty>No images uploaded yet.</Empty>

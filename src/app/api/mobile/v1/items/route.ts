@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { OPS } from "@/lib/permissions";
+import { OPS, viewIn } from "@/lib/permissions";
 import { SELLABLE_TYPES } from "@/lib/divisions";
 import { getStockHints } from "@/server/stock";
 import { handle, json, requireApiUser } from "@/lib/mobile/api";
@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 /** Sellable items for the order line picker, with selling price and stock on hand. ?q= */
 export async function GET(request: Request) {
   return handle(async () => {
-    await requireApiUser(request, OPS);
+    await requireApiUser(request, OPS, viewIn("masters", "sales"));
     const q = (new URL(request.url).searchParams.get("q") ?? "").trim();
     const [items, hints] = await Promise.all([
       prisma.item.findMany({

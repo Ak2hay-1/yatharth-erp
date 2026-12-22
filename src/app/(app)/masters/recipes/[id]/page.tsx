@@ -5,13 +5,15 @@ import { RecipeForm } from "@/components/master-forms";
 import { RecipeScalePreview } from "@/components/recipe-scale-preview";
 import { SubmitButton } from "@/components/submit-button";
 import { ActionForm } from "@/components/action-form";
-import { deleteRecipe, saveRecipeTranslation, updateRecipe } from "@/server/recipes";
+import { saveRecipeTranslation, updateRecipe } from "@/server/recipes";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT } from "@/lib/permissions";
+import { MANAGEMENT, allowed, editIn, viewIn } from "@/lib/permissions";
 import { CONTENT_LOCALES, labelOf } from "@/lib/labels";
 import { UnitConverter } from "@/components/unit-converter";
 import { PrintButton } from "@/components/print-button";
+import { DeleteLink } from "@/components/delete-link";
+import { qty } from "@/lib/utils";
 
 const LOCALES = CONTENT_LOCALES.map((x) => x.value);
 
@@ -27,7 +29,8 @@ export default async function EditRecipePage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ locale?: string }>;
 }) {
-  await requireRole(MANAGEMENT);
+  const user = await requireRole(MANAGEMENT, viewIn("recipes"));
+  const canEdit = allowed(user, MANAGEMENT, editIn("recipes"));
   const { id } = await params;
   const locale = parseLocale((await searchParams).locale);
   const recipe = await prisma.recipe.findUnique({
@@ -39,7 +42,9 @@ export default async function EditRecipePage({
     },
   });
   if (!recipe) notFound();
-  const activeItems = await prisma.item.findMany({ where: { isActive: true }, orderBy: { name: "asc" } });
+  const activeItems = canEdit
+    ? await prisma.item.findMany({ where: { isActive: true }, orderBy: { name: "asc" } })
+    : [];
   const missingIds = [
     recipe.finishedItemId,
     ...recipe.lines.map((l) => l.itemId),
@@ -71,9 +76,7 @@ export default async function EditRecipePage({
         actions={
           <div className="flex flex-wrap gap-2 no-print">
             <PrintButton label="Print recipe" />
-            <ActionForm action={deleteRecipe.bind(null, recipe.id)}>
-              <SubmitButton variant="danger">Delete recipe</SubmitButton>
-            </ActionForm>
+            <DeleteLink user={user} kind="recipe" id={recipe.id} label="Delete recipe" />
           </div>
         }
       />
@@ -92,9 +95,27 @@ export default async function EditRecipePage({
       <UnitConverter className="mb-4 p-4 no-print" />
 
       <div className="grid gap-4 xl:grid-cols-2">
-        {locale === "en_IN" ? (
+        {!canEdit ? (
+          <Card className="p-6">
+            <h2 className="font-display mb-3 text-lg">Ingredients</h2>
+            <ul className="space-y-2 text-sm">
+              {recipe.lines.map((line) => (
+                <li key={line.id} className="flex justify-between gap-3 border-b border-line pb-2">
+                  <span>{ingredientOverrides[line.itemId] || line.item.name}</span>
+                  <span className="font-semibold">{qty(line.qty, line.item.unit)}</span>
+                </li>
+              ))}
+            </ul>
+            {displayNotes ? <p className="mt-4 whitespace-pre-wrap text-sm text-muted">{displayNotes}</p> : null}
+          </Card>
+        ) : locale === "en_IN" ? (
           <Card className="p-6 no-print">
-            <RecipeForm action={updateRecipe.bind(null, recipe.id)} items={items} recipe={recipe} />
+            <RecipeForm
+              action={updateRecipe.bind(null, recipe.id)}
+              items={items}
+              recipe={recipe}
+              canCreateItems={allowed(user, MANAGEMENT, editIn("masters"))}
+            />
           </Card>
         ) : (
           <Card className="p-6 no-print">

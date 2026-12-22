@@ -2,8 +2,11 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { Card, PageHeader, Table, Td, Th, Empty } from "@/components/ui";
 import { formatDate, money, qty } from "@/lib/utils";
+import { requireRole } from "@/lib/session";
+import { OPS, viewIn } from "@/lib/permissions";
 
 export default async function ProductionBatchesPage() {
+  await requireRole(OPS, viewIn("production"));
   const rows = await prisma.productionBatch.findMany({
     include: { workOrder: { include: { recipe: { include: { finishedItem: true } } } } },
     orderBy: { createdAt: "desc" },

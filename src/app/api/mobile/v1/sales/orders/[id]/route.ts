@@ -1,12 +1,12 @@
 import { prisma } from "@/lib/prisma";
-import { OPS } from "@/lib/permissions";
+import { OPS, viewIn } from "@/lib/permissions";
 import { ApiError, handle, iso, json, requireApiUser } from "@/lib/mobile/api";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   return handle(async () => {
-    await requireApiUser(request, OPS);
+    await requireApiUser(request, OPS, viewIn("sales"));
     const { id } = await context.params;
     const o = await prisma.salesOrder.findUnique({
       where: { id },

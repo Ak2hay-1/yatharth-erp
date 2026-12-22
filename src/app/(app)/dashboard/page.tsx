@@ -22,6 +22,7 @@ import { getMentorKpis } from "@/server/kpis";
 import { saveMonthlyReview } from "@/server/complaints";
 import { formatDate, money, qty } from "@/lib/utils";
 import { KPI_TARGETS } from "@/lib/labels";
+import { LimitedHome } from "@/components/limited-home";
 
 function tone(ok: boolean) {
   return ok ? ("ok" as const) : ("bad" as const);
@@ -33,7 +34,10 @@ const ORDERS_COLOR = "var(--chart-a)";
 const COLLECTIONS_COLOR = "var(--chart-b)";
 
 export default async function DashboardPage() {
-  const [user, d, k, o] = await Promise.all([requireUser(), getDashboard(), getMentorKpis(), getOverview()]);
+  const user = await requireUser();
+  // Limited staff get a plain start page: this one shows sales, margins and money for the whole business.
+  if (user.role === "LIMITED") return <LimitedHome user={user} />;
+  const [d, k, o] = await Promise.all([getDashboard(), getMentorKpis(), getOverview()]);
   const firstName = (user.name || "there").trim().split(/\s+/)[0];
   const prodTotal = o.production.completed + o.production.inProgress + o.production.planned;
   const prodPct = prodTotal > 0 ? Math.round((o.production.completed / prodTotal) * 100) : 0;

@@ -1,4 +1,4 @@
-import { FINANCE } from "@/lib/permissions";
+import { FINANCE, viewIn } from "@/lib/permissions";
 import { getMentorKpis } from "@/server/kpis";
 import { getOverview } from "@/server/overview";
 import { handle, json, requireApiUser } from "@/lib/mobile/api";
@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 /** Figures for the Reports screen: this month's overview and the mentor KPIs. */
 export async function GET(request: Request) {
   return handle(async () => {
-    await requireApiUser(request, FINANCE);
+    await requireApiUser(request, FINANCE, viewIn("reports"));
     const [overview, kpis] = await Promise.all([getOverview(), getMentorKpis()]);
     const k = kpis;
     const sku = (r: (typeof k.skuRows)[number]) => ({

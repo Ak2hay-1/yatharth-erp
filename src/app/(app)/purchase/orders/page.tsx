@@ -7,6 +7,8 @@ import { ListPager, SortLink } from "@/components/list-pager";
 import { dateRange, parseListQuery } from "@/lib/filters";
 import { DEFAULT_PAGE_SIZE, pageSkip, parsePage, parseSortDir, parseSortKey } from "@/lib/list-page";
 import { formatDate } from "@/lib/utils";
+import { requireRole } from "@/lib/session";
+import { OPS, allowed, editIn, viewIn } from "@/lib/permissions";
 
 const SORT_KEYS = ["number", "date", "createdAt"] as const;
 
@@ -15,6 +17,8 @@ export default async function PurchaseOrdersPage({
 }: {
   searchParams: Promise<{ q?: string; status?: string; from?: string; to?: string; page?: string; sort?: string; dir?: string }>;
 }) {
+  const user = await requireRole(OPS, viewIn("purchase"));
+  const canEdit = allowed(user, OPS, editIn("purchase"));
   const sp = await searchParams;
   const { q, status, from, to } = parseListQuery(sp);
   const page = parsePage(sp.page);
@@ -47,7 +51,7 @@ export default async function PurchaseOrdersPage({
     <div>
       <PageHeader
         title="Purchase orders"
-        actions={<LinkButton href="/purchase/orders/new">New PO</LinkButton>}
+        actions={canEdit ? <LinkButton href="/purchase/orders/new">New PO</LinkButton> : undefined}
       />
       <Card className="p-2">
         <ListFilters q={q} status={status} from={from} to={to} showStatus showDates placeholder="PO number or supplier" />

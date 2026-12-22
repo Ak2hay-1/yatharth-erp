@@ -15,13 +15,17 @@ import {
 import { getStockHints } from "@/server/stock";
 import { formatDate, money, qty, toInputDate } from "@/lib/utils";
 import { labelOf, ORDER_KINDS } from "@/lib/labels";
-import { requireUser } from "@/lib/session";
-import { MANAGEMENT, can } from "@/lib/permissions";
+import { requireRole } from "@/lib/session";
+import { MANAGEMENT, OPS, allowed, editIn, viewIn } from "@/lib/permissions";
 import { SELLABLE_TYPES } from "@/lib/divisions";
+import { DeleteLink } from "@/components/delete-link";
+import { CATALOG_SELECT, pickerItems } from "@/lib/catalog-select";
 
 export default async function SalesOrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const user = await requireUser();
-  const canManage = can(user.role, MANAGEMENT);
+  const user = await requireRole(OPS, viewIn("sales"));
+  const canEdit = allowed(user, OPS, editIn("sales"));
+  const canCancel = allowed(user, OPS);
+  const canManage = allowed(user, MANAGEMENT, editIn("masters"));
   const { id } = await params;
   const so = await prisma.salesOrder.findUnique({
     where: { id },
@@ -31,15 +35,20 @@ export default async function SalesOrderDetailPage({ params }: { params: Promise
   const isSample = so.kind === "SAMPLE" || so.kind === "TRIAL";
   const openInvoices = so.invoices.filter((i) => i.status !== "CANCELLED");
 
+  const editing = so.status === "DRAFT" && canEdit;
   const [customers, items, stockHints] =
-    so.status === "DRAFT"
+    editing
       ? await Promise.all([
           prisma.party.findMany({
             where: { isActive: true, kind: { in: ["CUSTOMER", "BOTH"] } },
             select: { id: true, name: true, phone: true, city: true, gstin: true },
             orderBy: { name: "asc" },
           }),
-          prisma.item.findMany({ where: { isActive: true, type: { in: SELLABLE_TYPES } }, orderBy: { name: "asc" } }),
+          prisma.item.findMany({
+            where: { isActive: true, type: { in: SELLABLE_TYPES } },
+            select: CATALOG_SELECT,
+            orderBy: { name: "asc" },
+          }),
           getStockHints(),
         ])
       : [[], [], {} as Awaited<ReturnType<typeof getStockHints>>];
@@ -49,10 +58,15 @@ export default async function SalesOrderDetailPage({ params }: { params: Promise
       <PageHeader
         title={so.number}
         subtitle={`${so.customer.name} · ${labelOf(ORDER_KINDS, so.kind)} · ${so.channel} · ${formatDate(so.date)}`}
-        actions={<StatusBadge status={so.status} />}
+        actions={
+          <>
+            <StatusBadge status={so.status} />
+            <DeleteLink user={user} kind="salesOrder" id={so.id} />
+          </>
+        }
       />
       <div className="space-y-4">
-        {so.status === "DRAFT" ? (
+        {editing ? (
           <Card className="p-6">
             <ActionForm action={updateSalesOrder.bind(null, so.id)} className="space-y-5">
               <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-6">
@@ -98,7 +112,7 @@ export default async function SalesOrderDetailPage({ params }: { params: Promise
                 </Field>
               </div>
               <LineEditor
-                items={items}
+                items={pickerItems(items, user)}
                 showStock
                 stockHints={stockHints}
                 canCreate={canManage}
@@ -115,9 +129,11 @@ export default async function SalesOrderDetailPage({ params }: { params: Promise
               <ActionForm action={confirmSalesOrder.bind(null, so.id)}>
                 <SubmitButton>Confirm order</SubmitButton>
               </ActionForm>
-              <ActionForm action={cancelSalesOrder.bind(null, so.id)}>
-                <SubmitButton variant="danger">Cancel draft</SubmitButton>
-              </ActionForm>
+              {canCancel ? (
+                <ActionForm action={cancelSalesOrder.bind(null, so.id)}>
+                  <SubmitButton variant="danger">Cancel draft</SubmitButton>
+                </ActionForm>
+              ) : null}
             </div>
           </Card>
         ) : (
@@ -148,12 +164,16 @@ export default async function SalesOrderDetailPage({ params }: { params: Promise
             <div className="mt-4 flex flex-wrap gap-2">
               {so.status === "CONFIRMED" && openInvoices.length === 0 ? (
                 <>
-                  <ActionForm action={createInvoiceFromOrder.bind(null, so.id)}>
-                    <SubmitButton>{isSample ? "Issue sample (GST doc)" : "Create GST invoice"}</SubmitButton>
-                  </ActionForm>
-                  <ActionForm action={cancelSalesOrder.bind(null, so.id)}>
-                    <SubmitButton variant="danger">Cancel order</SubmitButton>
-                  </ActionForm>
+                  {canEdit ? (
+                    <ActionForm action={createInvoiceFromOrder.bind(null, so.id)}>
+                      <SubmitButton>{isSample ? "Issue sample (GST doc)" : "Create GST invoice"}</SubmitButton>
+                    </ActionForm>
+                  ) : null}
+                  {canCancel ? (
+                    <ActionForm action={cancelSalesOrder.bind(null, so.id)}>
+                      <SubmitButton variant="danger">Cancel order</SubmitButton>
+                    </ActionForm>
+                  ) : null}
                 </>
               ) : null}
               {so.invoices.map((inv) => (
@@ -161,7 +181,7 @@ export default async function SalesOrderDetailPage({ params }: { params: Promise
                   Invoice {inv.number}
                 </LinkButton>
               ))}
-              {isSample ? (
+              {isSample && canEdit ? (
                 <LinkButton href={`/sales/orders/new?customerId=${so.customerId}&kind=COMMERCIAL`} variant="secondary">
                   Create commercial order
                 </LinkButton>
@@ -170,7 +190,7 @@ export default async function SalesOrderDetailPage({ params }: { params: Promise
           </Card>
         )}
 
-        {isSample ? (
+        {isSample && canEdit ? (
           <Card className="p-5">
             <h2 className="font-display mb-3 text-xl">Trial feedback</h2>
             <ActionForm action={saveTrialFeedback.bind(null, so.id)} className="grid gap-3 md:grid-cols-2">

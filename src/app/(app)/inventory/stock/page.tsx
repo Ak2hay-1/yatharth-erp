@@ -8,6 +8,8 @@ import { UnitConverter } from "@/components/unit-converter";
 import { parseListQuery } from "@/lib/filters";
 import { DEFAULT_PAGE_SIZE, pageSkip, parsePage, parseSortDir, parseSortKey } from "@/lib/list-page";
 import { isExpiredLot, qty, startOfTodayIst } from "@/lib/utils";
+import { requireRole } from "@/lib/session";
+import { OPS, allowed, editIn, viewIn } from "@/lib/permissions";
 
 const SORT_KEYS = ["name", "sku", "type", "reorderLevel"] as const;
 
@@ -16,6 +18,8 @@ export default async function StockPage({
 }: {
   searchParams: Promise<{ q?: string; page?: string; sort?: string; dir?: string }>;
 }) {
+  const user = await requireRole(OPS, viewIn("inventory"));
+  const canEdit = allowed(user, OPS, editIn("inventory"));
   const sp = await searchParams;
   const { q } = parseListQuery(sp);
   const page = parsePage(sp.page);
@@ -46,7 +50,7 @@ export default async function StockPage({
       <PageHeader
         title="Stock on hand"
         subtitle="Live qty from batches. Never overwrite — use adjust or documents."
-        actions={<LinkButton href="/inventory/adjust" variant="secondary">Adjust / wastage</LinkButton>}
+        actions={canEdit ? <LinkButton href="/inventory/adjust" variant="secondary">Adjust / wastage</LinkButton> : undefined}
       />
       <UnitConverter className="mb-4 p-4 no-print" />
       <Card className="p-2">

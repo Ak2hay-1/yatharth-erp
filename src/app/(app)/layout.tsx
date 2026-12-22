@@ -3,15 +3,19 @@ import { AppShell, type ShellAlert } from "@/components/app-shell";
 import { requireUser } from "@/lib/session";
 import { addDays, endOfDayIst, startOfTodayIst } from "@/lib/utils";
 import { listNavBrands } from "@/server/brand-section";
+import { ALL_ROLES, allowed, viewIn, type Actor } from "@/lib/permissions";
 
-async function shellAlerts(): Promise<ShellAlert[]> {
+async function shellAlerts(user: Actor): Promise<ShellAlert[]> {
+  const stock = allowed(user, ALL_ROLES, viewIn("inventory"));
+  const quality = allowed(user, ALL_ROLES, viewIn("quality"));
+  if (!stock && !quality) return [];
   const today = startOfTodayIst();
   const end = endOfDayIst(today);
   const in7 = endOfDayIst(addDays(today, 7));
   const [expired, expiring, complaints] = await Promise.all([
-    prisma.batch.count({ where: { qtyOnHand: { gt: 0 }, expiryDate: { lte: end } } }),
-    prisma.batch.count({ where: { qtyOnHand: { gt: 0 }, expiryDate: { gt: end, lte: in7 } } }),
-    prisma.complaint.count({ where: { status: { not: "CLOSED" } } }),
+    stock ? prisma.batch.count({ where: { qtyOnHand: { gt: 0 }, expiryDate: { lte: end } } }) : 0,
+    stock ? prisma.batch.count({ where: { qtyOnHand: { gt: 0 }, expiryDate: { gt: end, lte: in7 } } }) : 0,
+    quality ? prisma.complaint.count({ where: { status: { not: "CLOSED" } } }) : 0,
   ]);
   return [
     { label: "Expired lots still in stock", count: expired, href: "/inventory/batches" },
@@ -24,11 +28,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = await requireUser();
   const [company, brands, alerts] = await Promise.all([
     prisma.company.findUnique({ where: { id: "default" } }),
-    listNavBrands(),
-    shellAlerts(),
+    allowed(user, ALL_ROLES, viewIn("reports")) ? listNavBrands() : [],
+    shellAlerts(user),
   ]);
   return (
-    <AppShell companyName={company?.name ?? "YATHARTHA Foods & Beverages"} user={user} brands={brands} alerts={alerts}>
+    <AppShell
+      companyName={company?.name ?? "YATHARTHA Foods & Beverages"}
+      user={{ name: user.name, email: user.email, role: user.role, access: user.access }}
+      brands={brands}
+      alerts={alerts}
+    >
       {children}
     </AppShell>
   );

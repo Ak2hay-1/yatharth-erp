@@ -4,12 +4,13 @@ import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma, withTransaction } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { FINANCE, OPS } from "@/lib/permissions";
+import { FINANCE, OPS, editIn } from "@/lib/permissions";
 import { addDays, parseNum, requireCalendarDate, requiredString, round3, startOfTodayIst } from "@/lib/utils";
 import { nextNumberTx } from "@/server/numbers";
 import { addStock, addStockMany, postStockAdjustments } from "@/server/stock";
 import { effectiveGstRate, isInterstate, sumTax, taxLine } from "@/lib/gst";
 import { runAction } from "@/lib/run-action";
+import { refreshPoReceiptStatus } from "@/server/po-status";
 
 type Line = { itemId: string; qty: number; rate: number; lotNo?: string; mfgDate?: string; expiryDate?: string };
 type Tx = Prisma.TransactionClient;
@@ -69,26 +70,6 @@ async function assertGrnWithinPo(tx: Tx, poId: string, lines: { itemId: string; 
   }
 }
 
-async function refreshPoReceiptStatus(tx: Tx, poId: string) {
-  const po = await tx.purchaseOrder.findUnique({
-    where: { id: poId },
-    include: {
-      lines: true,
-      receipts: { where: { status: "CONFIRMED" }, include: { lines: true } },
-    },
-  });
-  if (!po || po.status === "DRAFT" || po.status === "CANCELLED") return;
-  const received: Record<string, number> = {};
-  for (const receipt of po.receipts) {
-    for (const line of receipt.lines) received[line.itemId] = (received[line.itemId] ?? 0) + line.qty;
-  }
-  const complete = po.lines.length > 0 && po.lines.every((l) => (received[l.itemId] ?? 0) + 0.0005 >= l.qty);
-  await tx.purchaseOrder.update({
-    where: { id: po.id },
-    data: { status: complete ? "COMPLETED" : "CONFIRMED" },
-  });
-}
-
 function grnLineData(l: Line) {
   return {
     itemId: l.itemId,
@@ -102,7 +83,7 @@ function grnLineData(l: Line) {
 
 export async function createPurchaseOrder(formData: FormData) {
   return runAction(async () => {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("purchase"));
   const lines = parseLines(formData);
   const po = await withTransaction(async (tx) => {
     const number = await nextNumberTx(tx, "PO");
@@ -125,7 +106,7 @@ export async function createPurchaseOrder(formData: FormData) {
 
 export async function confirmPurchaseOrder(id: string) {
   return runAction(async () => {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("purchase"));
   const po = await prisma.purchaseOrder.findUnique({ where: { id }, include: { lines: true } });
   if (!po || po.status !== "DRAFT") throw new Error("Only draft POs can be confirmed");
   if (!po.lines.length) throw new Error("PO has no lines");
@@ -136,7 +117,7 @@ export async function confirmPurchaseOrder(id: string) {
 
 export async function createGoodsReceipt(formData: FormData) {
   return runAction(async () => {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("purchase"));
   const poId = requiredString(formData.get("poId"), "Purchase order");
   const po = await prisma.purchaseOrder.findUnique({ where: { id: poId } });
   if (!po || po.status === "DRAFT" || po.status === "CANCELLED") {
@@ -166,7 +147,7 @@ export async function createGoodsReceipt(formData: FormData) {
 
 export async function confirmGoodsReceipt(id: string) {
   return runAction(async () => {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("purchase"));
   await withTransaction(async (tx) => {
     const grn = await tx.goodsReceipt.findUnique({
       where: { id },
@@ -220,7 +201,7 @@ export async function confirmGoodsReceipt(id: string) {
 
 export async function updatePurchaseOrder(id: string, formData: FormData) {
   return runAction(async () => {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("purchase"));
   const po = await prisma.purchaseOrder.findUnique({ where: { id } });
   if (!po || po.status !== "DRAFT") throw new Error("Only draft POs can be edited");
   const lines = parseLines(formData);
@@ -252,7 +233,7 @@ type ReceiptToVoid = {
 async function voidConfirmedReceipt(tx: Tx, grn: ReceiptToVoid) {
   for (const bill of grn.bills) {
     if (bill.paid > 0.009) {
-      throw new Error(`Void the payment on bill ${bill.number} before reversing this receipt`);
+      throw new Error(`Bill ${bill.number} has a payment. Ask the Super Admin to delete the payment before reversing this receipt`);
     }
   }
   if (grn.bills.length) {
@@ -324,7 +305,7 @@ export async function cancelPurchaseOrder(id: string) {
 
 export async function updateGoodsReceipt(id: string, formData: FormData) {
   return runAction(async () => {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("purchase"));
   const grn = await prisma.goodsReceipt.findUnique({ where: { id } });
   if (!grn || grn.status !== "DRAFT") throw new Error("Only draft GRNs can be edited");
   const lines = parseLines(formData);
@@ -375,7 +356,7 @@ export async function cancelGoodsReceipt(id: string) {
 
 export async function createSupplierBill(formData: FormData) {
   return runAction(async () => {
-  await requireRole(FINANCE);
+  await requireRole(FINANCE, editIn("money"));
   const grnId = requiredString(formData.get("grnId"), "GRN");
   const grn = await prisma.goodsReceipt.findUnique({
     where: { id: grnId },
@@ -445,7 +426,7 @@ export async function cancelSupplierBill(id: string) {
     await requireRole(FINANCE);
     const bill = await prisma.supplierBill.findUnique({ where: { id } });
     if (!bill || bill.status === "CANCELLED") throw new Error("This bill cannot be cancelled");
-    if (bill.paid > 0.009) throw new Error("Void the payment before cancelling this bill");
+    if (bill.paid > 0.009) throw new Error("This bill has a payment. Ask the Super Admin to delete the payment before cancelling it");
     await prisma.supplierBill.update({ where: { id }, data: { status: "CANCELLED" } });
     revalidatePath(`/purchase/bills/${id}`);
     revalidatePath("/purchase/bills");
@@ -454,7 +435,7 @@ export async function cancelSupplierBill(id: string) {
 
 export async function adjustStock(formData: FormData) {
   return runAction(async () => {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("inventory"));
   const itemId = requiredString(formData.get("itemId"), "Item");
   const qty = parseNum(formData.get("qty"));
   const reason = requiredString(formData.get("reason"), "Reason");

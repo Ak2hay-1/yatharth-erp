@@ -4,12 +4,13 @@ import { createCounterSale } from "@/server/sales";
 import { getStockHints } from "@/server/stock";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT, OPS, can } from "@/lib/permissions";
+import { MANAGEMENT, OPS, allowed, editIn } from "@/lib/permissions";
 import { SELLABLE_TYPES } from "@/lib/divisions";
+import { CATALOG_SELECT, pickerItems } from "@/lib/catalog-select";
 
 export default async function CounterSalePage() {
-  const user = await requireRole(OPS);
-  const canManage = can(user.role, MANAGEMENT);
+  const user = await requireRole(OPS, editIn("sales"));
+  const canManage = allowed(user, MANAGEMENT, editIn("masters"));
   const [customers, items, stockHints] = await Promise.all([
     prisma.party.findMany({
       where: { isActive: true, kind: { in: ["CUSTOMER", "BOTH"] } },
@@ -18,6 +19,7 @@ export default async function CounterSalePage() {
     }),
     prisma.item.findMany({
       where: { isActive: true, type: { in: SELLABLE_TYPES } },
+      select: CATALOG_SELECT,
       orderBy: { name: "asc" },
     }),
     getStockHints(),
@@ -31,7 +33,7 @@ export default async function CounterSalePage() {
       <Card className="p-6">
         <CounterSaleForm
           customers={customers}
-          items={items}
+          items={pickerItems(items, user)}
           stockHints={stockHints}
           action={createCounterSale}
           canCreate={canManage}

@@ -1,6 +1,6 @@
 import type { DocStatus, Prisma, SalesOrderKind } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { OPS } from "@/lib/permissions";
+import { OPS, editIn, viewIn } from "@/lib/permissions";
 import { todayInputDate } from "@/lib/utils";
 import { createSalesOrder } from "@/server/sales";
 import { ApiError, actionResult, handle, intParam, iso, json, readJson, requireApiUser } from "@/lib/mobile/api";
@@ -14,7 +14,7 @@ const PAGE = 30;
 /** Sales orders, newest first. ?q=&status=&page= */
 export async function GET(request: Request) {
   return handle(async () => {
-    await requireApiUser(request, OPS);
+    await requireApiUser(request, OPS, viewIn("sales"));
     const url = new URL(request.url);
     const q = (url.searchParams.get("q") ?? "").trim();
     const status = url.searchParams.get("status") as DocStatus | null;
@@ -73,7 +73,7 @@ type NewOrder = {
 /** Create a draft sales order with the same checks as the web form. */
 export async function POST(request: Request) {
   return handle(async () => {
-    await requireApiUser(request, OPS);
+    await requireApiUser(request, OPS, editIn("sales"));
     const body = await readJson<NewOrder>(request);
     const kind = (body.kind ?? "COMMERCIAL") as SalesOrderKind;
     if (!KINDS.includes(kind)) throw new ApiError(400, "Unknown order kind");

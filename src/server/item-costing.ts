@@ -2,13 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import type { MfgCostSource } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
+import { prisma, withTransaction } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT } from "@/lib/permissions";
+import { MANAGEMENT, SUPER_ADMIN_ONLY, editIn } from "@/lib/permissions";
 import { parseNum, requiredString } from "@/lib/utils";
 import { itemUnitCost, recipeUnitCost, ratesFromMfg, resolveMarkups, getCompanyMarkups } from "@/server/costing";
 import { removeDocumentFile, saveDocumentFile } from "@/lib/document-storage";
 import { enqueueWebsiteSync, parseUnitsPerPkt } from "@/lib/website-sync";
+import { logDeletion, removeFiles } from "@/server/deletion";
 
 function parseOptionalPct(value: FormDataEntryValue | null): number | null {
   const raw = String(value ?? "").trim();
@@ -18,7 +19,7 @@ function parseOptionalPct(value: FormDataEntryValue | null): number | null {
 }
 
 export async function saveItemCosting(itemId: string, formData: FormData) {
-  await requireRole(MANAGEMENT);
+  await requireRole(MANAGEMENT, editIn("catalog"));
   const item = await prisma.item.findUnique({ where: { id: itemId } });
   if (!item || item.type !== "FINISHED") throw new Error("Finished item required.");
 
@@ -67,7 +68,7 @@ export async function saveItemCosting(itemId: string, formData: FormData) {
 }
 
 export async function refreshMfgCost(itemId: string, formData: FormData) {
-  await requireRole(MANAGEMENT);
+  await requireRole(MANAGEMENT, editIn("catalog"));
   const source = requiredString(formData.get("source"), "Source") as MfgCostSource;
   let mfgCost = 0;
 
@@ -121,7 +122,7 @@ export async function refreshMfgCost(itemId: string, formData: FormData) {
 }
 
 export async function uploadCostAttachment(itemId: string, formData: FormData) {
-  await requireRole(MANAGEMENT);
+  await requireRole(MANAGEMENT, editIn("catalog"));
   const file = formData.get("file");
   if (!(file instanceof File) || file.size <= 0) throw new Error("Choose a file.");
   const saved = await saveDocumentFile(file);
@@ -145,10 +146,13 @@ export async function uploadCostAttachment(itemId: string, formData: FormData) {
 }
 
 export async function deleteCostAttachment(id: string) {
-  await requireRole(MANAGEMENT);
+  const actor = await requireRole(SUPER_ADMIN_ONLY);
   const row = await prisma.itemCostAttachment.findUnique({ where: { id } });
   if (!row) throw new Error("Attachment not found");
-  await prisma.itemCostAttachment.delete({ where: { id } });
-  await removeDocumentFile(row.storageKey);
+  await withTransaction(async (tx) => {
+    await logDeletion(tx, actor, [{ kind: "costAttachment", recordId: id, label: row.fileName, data: row }]);
+    await tx.itemCostAttachment.delete({ where: { id } });
+  });
+  await removeFiles([row.storageKey]);
   revalidatePath(`/masters/costing/${row.itemId}`);
 }

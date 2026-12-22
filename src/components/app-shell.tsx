@@ -5,183 +5,29 @@ import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Role } from "@prisma/client";
 import {
-  ArrowLeftRight,
   Bell,
-  BookOpen,
-  Boxes,
   ChevronsLeft,
   ChevronsRight,
   CircleHelp,
-  ClipboardList,
-  Factory,
-  FileText,
-  FolderOpen,
-  Globe,
-  Handshake,
-  Image as ImageIcon,
-  IndianRupee,
-  Layers,
-  LayoutDashboard,
   LogOut,
   Menu,
-  MessageSquareWarning,
   Moon,
-  Package,
   Plus,
-  Receipt,
   Search,
   Settings,
-  ShoppingCart,
-  Store,
   Sun,
-  Tag,
-  Truck,
-  Users,
-  Wallet,
-  Wheat,
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { EscapeBackButton } from "@/components/escape-back";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand";
-import { DIVISIONS, type NavBrand } from "@/lib/divisions";
+import { navFor, quickNewFor } from "@/components/nav-items";
+import type { NavBrand } from "@/lib/divisions";
 import { cn } from "@/lib/utils";
 import { logoutAction } from "@/server/auth-actions";
-import {
-  ALL_ROLES,
-  can,
-  FINANCE,
-  MANAGEMENT,
-  OPS,
-  roleLabel,
-  SUPER_ADMIN_ONLY,
-} from "@/lib/permissions";
-
-type NavItem = {
-  href: string;
-  label: string;
-  icon: typeof LayoutDashboard;
-  roles: Role[];
-  /** Only highlight on this exact path (section overviews whose brands sit under them). */
-  exact?: boolean;
-  /** A brand sub category, drawn smaller and indented. */
-  sub?: boolean;
-};
-type NavGroup = { id: string; label: string; items: NavItem[] };
+import { isSuperAdmin, roleLabel, type Access } from "@/lib/permissions";
 
 export type ShellAlert = { label: string; count: number; href: string };
-
-function brandItems(brands: NavBrand[], division: NavBrand["division"]): NavItem[] {
-  const base = DIVISIONS[division].basePath;
-  return brands
-    .filter((b) => b.division === division)
-    .map((b) => ({ href: `${base}/${b.id}`, label: b.name, icon: Tag, roles: OPS, sub: true }));
-}
-
-function buildGroups(brands: NavBrand[]): NavGroup[] {
-  return [
-    {
-      id: "overview",
-      label: "Overview",
-      items: [
-        { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ALL_ROLES },
-        { href: "/help", label: "Help", icon: CircleHelp, roles: ALL_ROLES },
-      ],
-    },
-    {
-      id: "patty",
-      label: DIVISIONS.MANUFACTURING.title,
-      items: [
-        { href: DIVISIONS.MANUFACTURING.basePath, label: "Brands overview", icon: Factory, roles: OPS, exact: true },
-        ...brandItems(brands, "MANUFACTURING"),
-        { href: "/production/orders", label: "Work orders", icon: ClipboardList, roles: OPS },
-        { href: "/production/batches", label: "Production batches", icon: Layers, roles: OPS },
-        { href: "/masters/recipes", label: "Recipes", icon: BookOpen, roles: MANAGEMENT },
-      ],
-    },
-    {
-      id: "distribution",
-      label: DIVISIONS.DISTRIBUTION.title,
-      items: [
-        { href: DIVISIONS.DISTRIBUTION.basePath, label: "Brands overview", icon: Handshake, roles: OPS, exact: true },
-        ...brandItems(brands, "DISTRIBUTION"),
-      ],
-    },
-    {
-      id: "sales",
-      label: "Sales",
-      items: [
-        { href: "/sales/orders", label: "Sales orders", icon: ShoppingCart, roles: OPS },
-        { href: "/sales/samples", label: "Samples & trials", icon: Package, roles: OPS },
-        { href: "/sales/counter", label: "Counter sale", icon: Store, roles: OPS },
-        { href: "/sales/invoices", label: "Invoices", icon: Receipt, roles: OPS },
-      ],
-    },
-    {
-      id: "purchase",
-      label: "Purchase",
-      items: [
-        { href: "/purchase/orders", label: "Purchase orders", icon: Truck, roles: OPS },
-        { href: "/purchase/grn", label: "Goods receipt", icon: Truck, roles: OPS },
-        { href: "/purchase/bills", label: "Supplier bills", icon: Wallet, roles: FINANCE },
-      ],
-    },
-    {
-      id: "inventory",
-      label: "Inventory",
-      items: [
-        { href: "/inventory/stock", label: "Stock", icon: Boxes, roles: OPS },
-        { href: "/inventory/batches", label: "Batches", icon: Boxes, roles: OPS },
-        { href: "/inventory/moves", label: "Movements", icon: ArrowLeftRight, roles: OPS },
-      ],
-    },
-    {
-      id: "money",
-      label: "Money",
-      items: [
-        { href: "/payments", label: "Payments", icon: Wallet, roles: FINANCE },
-        { href: "/reports", label: "Reports", icon: ClipboardList, roles: FINANCE },
-      ],
-    },
-    {
-      id: "quality",
-      label: "Quality",
-      items: [
-        { href: "/quality/complaints", label: "Complaints", icon: MessageSquareWarning, roles: OPS },
-        { href: "/quality/sops", label: "SOPs", icon: FileText, roles: OPS },
-        { href: "/quality/documents", label: "Documents", icon: FolderOpen, roles: OPS },
-      ],
-    },
-    {
-      id: "masters",
-      label: "Masters",
-      items: [
-        { href: "/masters/items", label: "Items", icon: Wheat, roles: ALL_ROLES },
-        { href: "/masters/parties", label: "Parties", icon: Users, roles: ALL_ROLES },
-        { href: "/masters/costing", label: "Product costing", icon: IndianRupee, roles: FINANCE },
-        { href: "/masters/labelling", label: "Labelling", icon: Tag, roles: MANAGEMENT },
-        { href: "/masters/media", label: "Product images", icon: ImageIcon, roles: OPS },
-        { href: "/masters/website-catalog", label: "Website catalog", icon: Globe, roles: MANAGEMENT },
-      ],
-    },
-    {
-      id: "setup",
-      label: "Setup",
-      items: [{ href: "/settings", label: "Settings", icon: Settings, roles: SUPER_ADMIN_ONLY }],
-    },
-  ];
-}
-
-const QUICK_NEW: { href: string; label: string; roles: Role[] }[] = [
-  { href: "/sales/orders/new", label: "Sales order", roles: OPS },
-  { href: "/sales/counter", label: "Counter sale", roles: OPS },
-  { href: "/purchase/orders/new", label: "Purchase order", roles: OPS },
-  { href: "/production/orders/new", label: "Work order", roles: OPS },
-  { href: "/payments/new", label: "Payment", roles: FINANCE },
-  { href: "/quality/complaints/new", label: "Complaint", roles: OPS },
-  { href: "/masters/items/new", label: "Item", roles: MANAGEMENT },
-  { href: "/masters/parties/new", label: "Party", roles: MANAGEMENT },
-];
 
 const COLLAPSE_KEY = "yatharth-sidebar-collapsed";
 const THEME_KEY = "yatharth-theme";
@@ -296,7 +142,7 @@ function TopBar({
   alerts,
   onMenu,
 }: {
-  user: { name: string; email: string; role: Role };
+  user: { name: string; email: string; role: Role; access: Access };
   alerts: ShellAlert[];
   onMenu: () => void;
 }) {
@@ -309,7 +155,7 @@ function TopBar({
   const searchRef = useRef<HTMLInputElement>(null);
   const live = alerts.filter((a) => a.count > 0);
   const alertCount = live.reduce((s, a) => s + a.count, 0);
-  const quick = QUICK_NEW.filter((q) => can(user.role, q.roles));
+  const quick = quickNewFor(user);
 
   useEffect(() => {
     if (searchOpen) searchRef.current?.focus();
@@ -442,7 +288,7 @@ function TopBar({
                 <div className="truncate text-sm font-semibold text-ink">{user.name}</div>
                 <div className="truncate text-xs text-muted">{user.email}</div>
               </div>
-              {can(user.role, SUPER_ADMIN_ONLY) ? (
+              {isSuperAdmin(user) ? (
                 <Link href="/settings" onClick={close} role="menuitem" className={menuRow}>
                   <Settings size={15} /> Settings
                 </Link>
@@ -472,21 +318,12 @@ export function AppShell({
 }: {
   children: React.ReactNode;
   companyName: string;
-  user: { name: string; email: string; role: Role };
+  user: { name: string; email: string; role: Role; access: Access };
   brands?: NavBrand[];
   alerts?: ShellAlert[];
 }) {
   const pathname = usePathname();
-  const groups = useMemo(() => {
-    const all = buildGroups(brands);
-    const filtered = all
-      .map((g) => ({
-        ...g,
-        items: g.items.filter((n) => can(user.role, n.roles)),
-      }))
-      .filter((g) => g.items.length > 0);
-    return filtered.length > 0 ? filtered : all;
-  }, [user.role, brands]);
+  const groups = useMemo(() => navFor(user, brands), [user, brands]);
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const collapsedPref = useSyncExternalStore(subscribePrefs, () => readFlag(COLLAPSE_KEY, "1"), () => false);
   const desktop = useSyncExternalStore(

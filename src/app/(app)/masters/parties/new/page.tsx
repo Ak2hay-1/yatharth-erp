@@ -2,14 +2,14 @@ import { Card, LinkButton, PageHeader } from "@/components/ui";
 import { PartyForm } from "@/components/master-forms";
 import { createParty } from "@/server/parties";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT } from "@/lib/permissions";
+import { MANAGEMENT, editIn } from "@/lib/permissions";
 
 export default async function NewPartyPage({
   searchParams,
 }: {
   searchParams: Promise<{ lifecycle?: string }>;
 }) {
-  await requireRole(MANAGEMENT);
+  await requireRole(MANAGEMENT, editIn("masters"));
   const sp = await searchParams;
   const seed = sp.lifecycle === "PROSPECT" ? { kind: "CUSTOMER" as const, lifecycle: "PROSPECT" as const } : undefined;
   return (

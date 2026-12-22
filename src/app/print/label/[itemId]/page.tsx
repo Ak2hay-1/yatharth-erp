@@ -1,11 +1,12 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requireUser } from "@/lib/session";
+import { requireRole } from "@/lib/session";
 import { PrintButton } from "@/components/print-button";
 import { LabelPrintEscape } from "@/components/label-print-escape";
+import { ALL_ROLES, viewIn } from "@/lib/permissions";
 
 export default async function PrintLabelPage({ params }: { params: Promise<{ itemId: string }> }) {
-  await requireUser();
+  await requireRole(ALL_ROLES, viewIn("catalog"));
   const { itemId } = await params;
   const [company, item] = await Promise.all([
     prisma.company.findUnique({ where: { id: "default" } }),

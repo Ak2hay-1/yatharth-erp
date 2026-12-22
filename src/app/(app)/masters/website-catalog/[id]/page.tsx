@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT } from "@/lib/permissions";
+import { MANAGEMENT, allowed, editIn } from "@/lib/permissions";
 import { Card, LinkButton, PageHeader } from "@/components/ui";
 import { WebsiteCatalogForm } from "@/components/website-catalog-form";
 
@@ -12,7 +12,7 @@ export default async function EditWebsiteCatalogPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ saved?: string; uploadError?: string }>;
 }) {
-  await requireRole(MANAGEMENT);
+  const user = await requireRole(MANAGEMENT, editIn("catalog"));
   const { id } = await params;
   const sp = await searchParams;
   const saved = sp.saved;
@@ -36,9 +36,11 @@ export default async function EditWebsiteCatalogPage({
         subtitle={`${item.sku} · Website catalog`}
         actions={
           <div className="flex flex-wrap gap-2">
-            <LinkButton href={`/masters/items/${item.id}`} variant="secondary">
-              Full item
-            </LinkButton>
+            {allowed(user, MANAGEMENT, editIn("masters")) ? (
+              <LinkButton href={`/masters/items/${item.id}`} variant="secondary">
+                Full item
+              </LinkButton>
+            ) : null}
             <LinkButton href="/masters/website-catalog" variant="secondary">
               Back
             </LinkButton>

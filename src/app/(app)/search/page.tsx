@@ -5,13 +5,17 @@ import { Card, PageHeader, Table, Td, Th, Empty } from "@/components/ui";
 import { ListFilters } from "@/components/list-filters";
 import { parseListQuery } from "@/lib/filters";
 import { formatDate, money } from "@/lib/utils";
+import { ALL_ROLES, MANAGEMENT, allowed, editIn, viewIn } from "@/lib/permissions";
 
 export default async function SearchPage({
   searchParams,
 }: {
   searchParams: Promise<{ q?: string }>;
 }) {
-  await requireUser();
+  const user = await requireUser();
+  const showInvoices = allowed(user, ALL_ROLES, viewIn("sales"));
+  const showMasters = allowed(user, ALL_ROLES, viewIn("masters"));
+  const canManage = allowed(user, MANAGEMENT, editIn("masters"));
   const { q } = parseListQuery(await searchParams);
   if (!q) {
     return (
@@ -26,24 +30,30 @@ export default async function SearchPage({
   }
 
   const [invoices, parties, items] = await Promise.all([
-    prisma.invoice.findMany({
-      where: { OR: [{ number: { contains: q } }, { customer: { name: { contains: q } } }] },
-      include: { customer: true },
-      take: 20,
-      orderBy: { createdAt: "desc" },
-    }),
-    prisma.party.findMany({
-      where: {
-        OR: [{ name: { contains: q } }, { gstin: { contains: q } }, { phone: { contains: q } }],
-      },
-      take: 20,
-      orderBy: { name: "asc" },
-    }),
-    prisma.item.findMany({
-      where: { OR: [{ sku: { contains: q } }, { name: { contains: q } }] },
-      take: 20,
-      orderBy: { name: "asc" },
-    }),
+    showInvoices
+      ? prisma.invoice.findMany({
+          where: { OR: [{ number: { contains: q } }, { customer: { name: { contains: q } } }] },
+          include: { customer: true },
+          take: 20,
+          orderBy: { createdAt: "desc" },
+        })
+      : [],
+    showMasters
+      ? prisma.party.findMany({
+          where: {
+            OR: [{ name: { contains: q } }, { gstin: { contains: q } }, { phone: { contains: q } }],
+          },
+          take: 20,
+          orderBy: { name: "asc" },
+        })
+      : [],
+    showMasters
+      ? prisma.item.findMany({
+          where: { OR: [{ sku: { contains: q } }, { name: { contains: q } }] },
+          take: 20,
+          orderBy: { name: "asc" },
+        })
+      : [],
   ]);
 
   return (
@@ -56,6 +66,7 @@ export default async function SearchPage({
             <Empty>No invoices, parties, or items match “{q}”.</Empty>
           ) : null}
         </Card>
+        {showInvoices ? (
         <Card className="p-5">
           <h2 className="font-display mb-3 text-xl">Invoices</h2>
           {invoices.length === 0 ? (
@@ -87,6 +98,9 @@ export default async function SearchPage({
             </Table>
           )}
         </Card>
+        ) : null}
+        {showMasters ? (
+        <>
         <Card className="p-5">
           <h2 className="font-display mb-3 text-xl">Parties</h2>
           {parties.length === 0 ? (
@@ -104,9 +118,13 @@ export default async function SearchPage({
                 {parties.map((p) => (
                   <tr key={p.id}>
                     <Td>
-                      <Link href={`/masters/parties/${p.id}`} className="font-medium hover:text-saffron">
-                        {p.name}
-                      </Link>
+                      {canManage ? (
+                        <Link href={`/masters/parties/${p.id}`} className="font-medium hover:text-saffron">
+                          {p.name}
+                        </Link>
+                      ) : (
+                        <span className="font-medium">{p.name}</span>
+                      )}
                     </Td>
                     <Td>{p.kind}</Td>
                     <Td>{p.gstin || "—"}</Td>
@@ -133,9 +151,13 @@ export default async function SearchPage({
                 {items.map((i) => (
                   <tr key={i.id}>
                     <Td>
-                      <Link href={`/masters/items/${i.id}`} className="font-medium hover:text-saffron">
-                        {i.sku}
-                      </Link>
+                      {canManage ? (
+                        <Link href={`/masters/items/${i.id}`} className="font-medium hover:text-saffron">
+                          {i.sku}
+                        </Link>
+                      ) : (
+                        <span className="font-medium">{i.sku}</span>
+                      )}
                     </Td>
                     <Td>{i.name}</Td>
                     <Td>{i.type}</Td>
@@ -145,6 +167,8 @@ export default async function SearchPage({
             </Table>
           )}
         </Card>
+        </>
+        ) : null}
       </div>
     </div>
   );

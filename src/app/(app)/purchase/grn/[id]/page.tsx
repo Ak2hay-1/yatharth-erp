@@ -11,8 +11,16 @@ import {
   updateGoodsReceipt,
 } from "@/server/purchase";
 import { formatDate, money, qty, toInputDate } from "@/lib/utils";
+import { requireRole } from "@/lib/session";
+import { DeleteLink } from "@/components/delete-link";
+import { FINANCE, OPS, allowed, editIn, viewIn } from "@/lib/permissions";
 
 export default async function GrnDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireRole(OPS, viewIn("purchase", "money"));
+  const canEdit = allowed(user, OPS, editIn("purchase"));
+  const canCancel = allowed(user, OPS);
+  const canBill = allowed(user, FINANCE, editIn("money"));
+  const canSeeBills = allowed(user, FINANCE, viewIn("money"));
   const { id } = await params;
   const grn = await prisma.goodsReceipt.findUnique({
     where: { id },
@@ -29,10 +37,15 @@ export default async function GrnDetailPage({ params }: { params: Promise<{ id: 
       <PageHeader
         title={grn.number}
         subtitle={`${grn.po.supplier.name} · PO ${grn.po.number}`}
-        actions={<StatusBadge status={grn.status} />}
+        actions={
+          <>
+            <StatusBadge status={grn.status} />
+            <DeleteLink user={user} kind="goodsReceipt" id={grn.id} />
+          </>
+        }
       />
       <Card className="p-5">
-        {grn.status === "DRAFT" ? (
+        {grn.status === "DRAFT" && canEdit ? (
           <>
             <ActionForm action={updateGoodsReceipt.bind(null, grn.id)} className="space-y-4">
               <Field label="Date">
@@ -58,9 +71,11 @@ export default async function GrnDetailPage({ params }: { params: Promise<{ id: 
               <ActionForm action={confirmGoodsReceipt.bind(null, grn.id)}>
                 <SubmitButton>Confirm GRN (stock in)</SubmitButton>
               </ActionForm>
-              <ActionForm action={cancelGoodsReceipt.bind(null, grn.id)}>
-                <SubmitButton variant="danger">Cancel draft</SubmitButton>
-              </ActionForm>
+              {canCancel ? (
+                <ActionForm action={cancelGoodsReceipt.bind(null, grn.id)}>
+                  <SubmitButton variant="danger">Cancel draft</SubmitButton>
+                </ActionForm>
+              ) : null}
             </div>
           </>
         ) : (
@@ -89,14 +104,14 @@ export default async function GrnDetailPage({ params }: { params: Promise<{ id: 
             </tbody>
           </Table>
         )}
-        {grn.status === "CONFIRMED" ? (
+        {grn.status === "CONFIRMED" && canCancel ? (
           <div className="mt-4">
             <ActionForm action={cancelGoodsReceipt.bind(null, grn.id)}>
               <SubmitButton variant="danger">Void GRN</SubmitButton>
             </ActionForm>
           </div>
         ) : null}
-        {grn.status === "CONFIRMED" && grn.bills.filter((b) => b.status !== "CANCELLED").length === 0 ? (
+        {canBill && grn.status === "CONFIRMED" && grn.bills.filter((b) => b.status !== "CANCELLED").length === 0 ? (
           <ActionForm action={createSupplierBill} className="mt-6 flex max-w-sm items-end gap-3">
             <input type="hidden" name="grnId" value={grn.id} />
             <Field label="Bill date">
@@ -105,7 +120,7 @@ export default async function GrnDetailPage({ params }: { params: Promise<{ id: 
             <SubmitButton>Create supplier bill</SubmitButton>
           </ActionForm>
         ) : null}
-        {grn.bills.map((b) => (
+        {(canSeeBills ? grn.bills : []).map((b) => (
           <p key={b.id} className="mt-4 text-sm">
             Bill:{" "}
             <a className="text-saffron" href={`/purchase/bills/${b.id}`}>

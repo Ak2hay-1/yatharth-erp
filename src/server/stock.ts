@@ -43,7 +43,7 @@ function lotKey(itemId: string, lotNo: string) {
   return `${itemId}\u0000${lotNo}`;
 }
 
-async function applyQtyDeltas(tx: Tx, deltas: { batchId: string; qty: number }[]) {
+export async function applyQtyDeltas(tx: Tx, deltas: { batchId: string; qty: number }[]) {
   const merged = new Map<string, number>();
   for (const d of deltas) {
     if (!d.batchId) continue;

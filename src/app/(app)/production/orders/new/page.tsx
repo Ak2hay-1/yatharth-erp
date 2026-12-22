@@ -5,11 +5,11 @@ import { NamedSearch } from "@/components/named-search";
 import { createWorkOrder } from "@/server/production";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { OPS } from "@/lib/permissions";
+import { OPS, editIn } from "@/lib/permissions";
 import { toInputDate } from "@/lib/utils";
 
 export default async function NewWorkOrderPage() {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("production"));
   const recipes = await prisma.recipe.findMany({
     include: { finishedItem: true },
     orderBy: { name: "asc" },

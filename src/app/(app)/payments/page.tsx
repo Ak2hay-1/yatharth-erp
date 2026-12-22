@@ -1,14 +1,12 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { FINANCE } from "@/lib/permissions";
+import { FINANCE, allowed, editIn, viewIn } from "@/lib/permissions";
 import { Card, PageHeader, Table, Td, Th, LinkButton, Empty, Badge } from "@/components/ui";
-import { SubmitButton } from "@/components/submit-button";
-import { ActionForm } from "@/components/action-form";
 import { ListPager, SortLink } from "@/components/list-pager";
-import { voidPayment } from "@/server/payments";
 import { DEFAULT_PAGE_SIZE, pageSkip, parsePage, parseSortDir, parseSortKey } from "@/lib/list-page";
 import { formatDate, money } from "@/lib/utils";
+import { DeleteLink } from "@/components/delete-link";
 
 const SORT_KEYS = ["number", "date", "amount", "createdAt"] as const;
 
@@ -17,7 +15,8 @@ export default async function PaymentsPage({
 }: {
   searchParams: Promise<{ page?: string; sort?: string; dir?: string }>;
 }) {
-  await requireRole(FINANCE);
+  const user = await requireRole(FINANCE, viewIn("money"));
+  const canPay = allowed(user, FINANCE, editIn("money"));
   const sp = await searchParams;
   const page = parsePage(sp.page);
   const sort = parseSortKey(sp.sort, SORT_KEYS, "createdAt");
@@ -40,12 +39,14 @@ export default async function PaymentsPage({
         title="Payments"
         subtitle="Customer receipts and supplier payments."
         actions={
-          <>
-            <LinkButton href="/payments/new?direction=IN">Receive</LinkButton>
-            <LinkButton href="/payments/new?direction=OUT" variant="secondary">
-              Pay supplier
-            </LinkButton>
-          </>
+          canPay ? (
+            <>
+              <LinkButton href="/payments/new?direction=IN">Receive</LinkButton>
+              <LinkButton href="/payments/new?direction=OUT" variant="secondary">
+                Pay supplier
+              </LinkButton>
+            </>
+          ) : undefined
         }
       />
       <Card className="p-2">
@@ -91,9 +92,7 @@ export default async function PaymentsPage({
                     <Td>{money(r.amount)}</Td>
                     <Td>{money(r.amount - r.allocations.reduce((s, a) => s + a.amount, 0))}</Td>
                     <Td>
-                      <ActionForm action={voidPayment.bind(null, r.id)}>
-                        <SubmitButton variant="danger">Void</SubmitButton>
-                      </ActionForm>
+                      <DeleteLink user={user} kind="payment" id={r.id} compact />
                     </Td>
                   </tr>
                 ))}
