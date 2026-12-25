@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { VegMark } from "@prisma/client";
 import { prisma, withTransaction } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT } from "@/lib/permissions";
+import { MANAGEMENT, editIn } from "@/lib/permissions";
 import { parseNum, requiredString } from "@/lib/utils";
 import { enqueueWebsiteSync } from "@/lib/website-sync";
 import { resolveVegMark } from "@/lib/veg-mark";
@@ -68,7 +68,7 @@ function composeStatement(lines: { name: string; qtyPct: number | null }[]) {
 }
 
 export async function saveItemLabel(itemId: string, formData: FormData) {
-  await requireRole(MANAGEMENT);
+  await requireRole(MANAGEMENT, editIn("catalog"));
   const item = await prisma.item.findUnique({ where: { id: itemId } });
   if (!item || item.type !== "FINISHED") throw new Error("Finished item required.");
 
@@ -105,7 +105,7 @@ export async function saveItemLabel(itemId: string, formData: FormData) {
 }
 
 export async function ensureItemLabel(itemId: string) {
-  await requireRole(MANAGEMENT);
+  await requireRole(MANAGEMENT, editIn("catalog"));
   requiredString(itemId, "Item");
   const item = await prisma.item.findUnique({
     where: { id: itemId },

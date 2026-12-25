@@ -8,12 +8,13 @@ export type WebsiteSyncSettings = {
   lastStatus: string;
 };
 
-export type WebsiteSyncQueueKind = "company" | "products" | "asset";
+/** "hide" takes a product that was deleted in the ERP off the website. */
+export type WebsiteSyncQueueKind = "company" | "products" | "asset" | "hide";
 
 export type WebsiteSyncQueueItem = {
   id: string;
   kind: WebsiteSyncQueueKind;
-  /** SKU for asset jobs; empty for company/products */
+  /** SKU for asset jobs, JSON of HiddenProduct for hide jobs; empty for company/products */
   ref: string;
   createdAt: string;
   attempts: number;

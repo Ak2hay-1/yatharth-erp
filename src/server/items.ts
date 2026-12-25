@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { ItemType, PackType, ProductLane, SkuTier } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT } from "@/lib/permissions";
+import { ALL_ROLES, MANAGEMENT, editIn, viewIn } from "@/lib/permissions";
 import { parseNum, requiredString } from "@/lib/utils";
 import { enqueueWebsiteSync } from "@/lib/website-sync";
 import { runAction } from "@/lib/run-action";
@@ -67,7 +67,7 @@ function itemData(formData: FormData) {
 
 export async function createItem(formData: FormData) {
   return runAction(async () => {
-  await requireRole(MANAGEMENT);
+  await requireRole(MANAGEMENT, editIn("masters"));
   const data = itemData(formData);
   await checkBrand(data.type, data.brandId);
   await prisma.item.create({ data });
@@ -82,7 +82,7 @@ export async function createItem(formData: FormData) {
 /** Create an item and return it (for inline creatable pickers). Does not redirect. */
 export async function createItemQuick(formData: FormData) {
   return runAction(async () => {
-  await requireRole(MANAGEMENT);
+  await requireRole(MANAGEMENT, editIn("masters"));
   const data = itemData(formData);
   await checkBrand(data.type, data.brandId);
   const item = await prisma.item.create({ data });
@@ -104,7 +104,7 @@ export async function createItemQuick(formData: FormData) {
 
 export async function updateItem(id: string, formData: FormData) {
   return runAction(async () => {
-  await requireRole(MANAGEMENT);
+  await requireRole(MANAGEMENT, editIn("masters"));
   const data = itemData(formData);
   await checkBrand(data.type, data.brandId);
   if (data.brandId === undefined) {
@@ -130,7 +130,7 @@ export async function updateItem(id: string, formData: FormData) {
 
 export async function setItemActive(id: string, active: boolean) {
   return runAction(async () => {
-    await requireRole(MANAGEMENT);
+    await requireRole(MANAGEMENT, editIn("masters"));
     const item = await prisma.item.update({ where: { id }, data: { isActive: active } });
     if (item.type === "FINISHED") void enqueueWebsiteSync("products");
     revalidatePath(`/masters/items/${id}`);
@@ -142,6 +142,7 @@ export async function setItemActive(id: string, active: boolean) {
 }
 
 export async function listItems(type?: ItemType) {
+  await requireRole(ALL_ROLES, viewIn("masters"));
   return prisma.item.findMany({
     where: type ? { type } : undefined,
     orderBy: [{ type: "asc" }, { name: "asc" }],

@@ -1,11 +1,12 @@
 import type { DocStatus, Prisma, Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { ALL_ROLES, FINANCE, OPS, SUPER_ADMIN_ONLY } from "@/lib/permissions";
+import { ALL_ROLES, FINANCE, OPS, SUPER_ADMIN_ONLY, viewIn, type Need } from "@/lib/permissions";
 import { customerOutstanding } from "@/server/credit";
 
 /**
  * Read-only data for the app's list and detail screens: /api/mobile/v1/r/{resource}[/{id}].
- * Each resource names the roles that may read it, matching the web page's requireRole.
+ * Each resource names the roles that may read it, and the section limited staff need, matching the
+ * web page's requireRole. A resource with no `need` is closed to limited staff.
  */
 
 export const PAGE_SIZE = 30;
@@ -13,9 +14,15 @@ export const PAGE_SIZE = 30;
 export type ListQuery = { q: string; status: string; filter: string; page: number };
 type Resource = {
   roles: Role[];
+  need?: Need;
+  /** Section needed for the list, where forms in other sections pick from it too. */
+  listNeed?: Need;
   list?: (q: ListQuery) => Promise<{ total: number; rows: unknown[] }>;
   detail?: (id: string, role: Role) => Promise<unknown>;
 };
+
+/** Order, purchase and quality forms choose items and parties, so those lists open for these sections too. */
+const PICKERS = viewIn("masters", "sales", "purchase", "inventory", "production", "quality", "money");
 
 const STATUSES: DocStatus[] = ["DRAFT", "CONFIRMED", "COMPLETED", "CANCELLED"];
 const ci = (q: string) => ({ contains: q, mode: "insensitive" as const });
@@ -33,6 +40,7 @@ const partySel = { select: { id: true, name: true, phone: true, city: true, gsti
 export const RESOURCES: Record<string, Resource> = {
   salesOrders: {
     roles: OPS,
+    need: viewIn("sales"),
     list: (q) => {
       const kinds = q.filter === "samples" ? { kind: { in: ["SAMPLE", "TRIAL"] as ("SAMPLE" | "TRIAL")[] } } : {};
       const where: Prisma.SalesOrderWhereInput = {
@@ -62,6 +70,7 @@ export const RESOURCES: Record<string, Resource> = {
   },
   invoices: {
     roles: OPS,
+    need: viewIn("sales"),
     list: (q) => {
       const where: Prisma.InvoiceWhereInput = {
         ...statusWhere(q.status),
@@ -119,6 +128,7 @@ export const RESOURCES: Record<string, Resource> = {
   },
   purchaseOrders: {
     roles: OPS,
+    need: viewIn("purchase"),
     list: (q) => {
       const where: Prisma.PurchaseOrderWhereInput = {
         ...statusWhere(q.status),
@@ -148,6 +158,7 @@ export const RESOURCES: Record<string, Resource> = {
   },
   grns: {
     roles: OPS,
+    need: viewIn("purchase", "money"),
     list: (q) => {
       const where: Prisma.GoodsReceiptWhereInput = {
         ...statusWhere(q.status),
@@ -175,6 +186,7 @@ export const RESOURCES: Record<string, Resource> = {
   },
   supplierBills: {
     roles: FINANCE,
+    need: viewIn("money"),
     list: (q) => {
       const where: Prisma.SupplierBillWhereInput = {
         ...statusWhere(q.status),
@@ -211,6 +223,7 @@ export const RESOURCES: Record<string, Resource> = {
   },
   workOrders: {
     roles: OPS,
+    need: viewIn("production"),
     list: (q) => {
       const where: Prisma.WorkOrderWhereInput = {
         ...statusWhere(q.status),
@@ -239,6 +252,7 @@ export const RESOURCES: Record<string, Resource> = {
   },
   productionBatches: {
     roles: OPS,
+    need: viewIn("production"),
     list: (q) => {
       const where: Prisma.ProductionBatchWhereInput = {
         ...statusWhere(q.status),
@@ -271,6 +285,8 @@ export const RESOURCES: Record<string, Resource> = {
   recipes: {
     // Staff pick recipes for work orders on the web too; editing stays with management (actions).
     roles: OPS,
+    need: viewIn("recipes"),
+    listNeed: viewIn("recipes", "production"),
     list: (q) => {
       const where: Prisma.RecipeWhereInput = q.q ? { OR: [{ name: ci(q.q) }, { finishedItem: { name: ci(q.q) } }] } : {};
       return paged(
@@ -291,6 +307,7 @@ export const RESOURCES: Record<string, Resource> = {
   },
   batches: {
     roles: OPS,
+    need: viewIn("inventory"),
     list: (q) => {
       const where: Prisma.BatchWhereInput = {
         ...(q.filter === "all" ? {} : { qtyOnHand: { gt: 0 } }),
@@ -309,6 +326,7 @@ export const RESOURCES: Record<string, Resource> = {
   },
   stockMoves: {
     roles: OPS,
+    need: viewIn("inventory"),
     list: (q) => {
       const where: Prisma.StockMoveWhereInput = {
         ...(q.filter ? { type: q.filter as Prisma.EnumStockMoveTypeFilter["equals"] } : {}),
@@ -327,6 +345,7 @@ export const RESOURCES: Record<string, Resource> = {
   },
   payments: {
     roles: FINANCE,
+    need: viewIn("money"),
     list: (q) => {
       const where: Prisma.PaymentWhereInput = {
         ...(q.filter === "IN" || q.filter === "OUT" ? { direction: q.filter } : {}),
@@ -358,6 +377,7 @@ export const RESOURCES: Record<string, Resource> = {
   },
   complaints: {
     roles: OPS,
+    need: viewIn("quality"),
     list: (q) => {
       const where: Prisma.ComplaintWhereInput = {
         ...(q.status ? { status: q.status as Prisma.EnumComplaintStatusFilter["equals"] } : {}),
@@ -388,6 +408,7 @@ export const RESOURCES: Record<string, Resource> = {
   },
   documents: {
     roles: OPS,
+    need: viewIn("quality"),
     list: (q) => {
       const where: Prisma.PlantDocumentWhereInput = {
         category: q.filter === "SOP" ? "SOP" : "OTHER",
@@ -439,6 +460,8 @@ export const RESOURCES: Record<string, Resource> = {
   },
   items: {
     roles: ALL_ROLES,
+    need: viewIn("masters"),
+    listNeed: PICKERS,
     list: (q) => {
       const where: Prisma.ItemWhereInput = {
         ...(q.filter && ["RAW", "PACKING", "FINISHED", "TRADED"].includes(q.filter)
@@ -499,6 +522,8 @@ export const RESOURCES: Record<string, Resource> = {
   },
   parties: {
     roles: ALL_ROLES,
+    need: viewIn("masters"),
+    listNeed: PICKERS,
     list: (q) => {
       const kind =
         q.filter === "CUSTOMER"
@@ -559,6 +584,7 @@ export const RESOURCES: Record<string, Resource> = {
   },
   brands: {
     roles: OPS,
+    need: viewIn("reports"),
     list: (q) => {
       const where: Prisma.BrandWhereInput = {
         ...(q.filter === "MANUFACTURING" || q.filter === "DISTRIBUTION" ? { division: q.filter } : {}),
@@ -581,7 +607,7 @@ export const RESOURCES: Record<string, Resource> = {
       paged(
         prisma.user.count(),
         prisma.user.findMany({
-          select: { id: true, name: true, email: true, role: true, active: true, createdAt: true },
+          select: { id: true, name: true, email: true, role: true, access: true, active: true, createdAt: true },
           orderBy: { name: "asc" },
           ...page(q),
         }),
@@ -590,6 +616,7 @@ export const RESOURCES: Record<string, Resource> = {
   /** Confirmed invoices (IN) or supplier bills (OUT) with money still due, for one party. */
   openDocs: {
     roles: FINANCE,
+    need: viewIn("money"),
     list: async (q) => {
       const partyId = q.filter;
       if (!partyId) return { total: 0, rows: [] };

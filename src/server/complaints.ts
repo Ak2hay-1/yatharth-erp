@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import type { ComplaintIssue, ComplaintStatus } from "@prisma/client";
 import { prisma, withTransaction } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { OPS } from "@/lib/permissions";
+import { OPS, SUPER_ADMIN_ONLY, editIn } from "@/lib/permissions";
 import { requiredString } from "@/lib/utils";
 import { nextNumberTx } from "@/server/numbers";
 import { removeDocumentFile, saveDocumentFile } from "@/lib/document-storage";
+import { logDeletion, removeFiles } from "@/server/deletion";
 
 async function saveComplaintFiles(complaintId: string, formData: FormData) {
   const files = formData.getAll("attachments").filter((f): f is File => f instanceof File && f.size > 0);
@@ -31,7 +32,7 @@ async function saveComplaintFiles(complaintId: string, formData: FormData) {
 }
 
 export async function createComplaint(formData: FormData) {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("quality"));
   const row = await withTransaction(async (tx) => {
     const number = await nextNumberTx(tx, "CMP");
     const itemId = String(formData.get("itemId") ?? "");
@@ -55,7 +56,7 @@ export async function createComplaint(formData: FormData) {
 }
 
 export async function updateComplaint(id: string, formData: FormData) {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("quality"));
   const status = requiredString(formData.get("status"), "Status") as ComplaintStatus;
   await prisma.complaint.update({
     where: { id },
@@ -75,11 +76,14 @@ export async function updateComplaint(id: string, formData: FormData) {
 }
 
 export async function deleteComplaintAttachment(id: string) {
-  await requireRole(OPS);
+  const actor = await requireRole(SUPER_ADMIN_ONLY);
   const row = await prisma.complaintAttachment.findUnique({ where: { id } });
   if (!row) throw new Error("Attachment not found");
-  await prisma.complaintAttachment.delete({ where: { id } });
-  await removeDocumentFile(row.storageKey);
+  await withTransaction(async (tx) => {
+    await logDeletion(tx, actor, [{ kind: "complaintAttachment", recordId: id, label: row.fileName, data: row }]);
+    await tx.complaintAttachment.delete({ where: { id } });
+  });
+  await removeFiles([row.storageKey]);
   revalidatePath(`/quality/complaints/${row.complaintId}`);
 }
 

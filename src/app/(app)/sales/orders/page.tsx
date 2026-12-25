@@ -8,6 +8,8 @@ import { dateRange, parseListQuery } from "@/lib/filters";
 import { DEFAULT_PAGE_SIZE, pageSkip, parsePage, parseSortDir, parseSortKey } from "@/lib/list-page";
 import { formatDate } from "@/lib/utils";
 import { labelOf, ORDER_KINDS } from "@/lib/labels";
+import { requireRole } from "@/lib/session";
+import { OPS, allowed, editIn, viewIn } from "@/lib/permissions";
 
 const SORT_KEYS = ["number", "date", "createdAt"] as const;
 
@@ -16,6 +18,8 @@ export default async function SalesOrdersPage({
 }: {
   searchParams: Promise<{ q?: string; status?: string; from?: string; to?: string; page?: string; sort?: string; dir?: string }>;
 }) {
+  const user = await requireRole(OPS, viewIn("sales"));
+  const canEdit = allowed(user, OPS, editIn("sales"));
   const sp = await searchParams;
   const { q, status, from, to } = parseListQuery(sp);
   const page = parsePage(sp.page);
@@ -49,7 +53,7 @@ export default async function SalesOrdersPage({
       <PageHeader
         title="Sales orders"
         subtitle="B2B commercial, sample and trial orders."
-        actions={<LinkButton href="/sales/orders/new">New order</LinkButton>}
+        actions={canEdit ? <LinkButton href="/sales/orders/new">New order</LinkButton> : undefined}
       />
       <Card className="p-2">
         <ListFilters q={q} status={status} from={from} to={to} showStatus showDates placeholder="SO number or customer" />

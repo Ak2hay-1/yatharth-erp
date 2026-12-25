@@ -1,10 +1,10 @@
 import { Card, LinkButton, PageHeader } from "@/components/ui";
 import { WebsiteCatalogForm } from "@/components/website-catalog-form";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT } from "@/lib/permissions";
+import { MANAGEMENT, editIn } from "@/lib/permissions";
 
 export default async function NewWebsiteCatalogPage() {
-  await requireRole(MANAGEMENT);
+  await requireRole(MANAGEMENT, editIn("catalog"));
   return (
     <div>
       <PageHeader

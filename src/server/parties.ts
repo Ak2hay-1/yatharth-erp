@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { BuyerCluster, CustomerChannel, PartyKind, PartyLifecycle } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT } from "@/lib/permissions";
+import { MANAGEMENT, editIn } from "@/lib/permissions";
 import { parseNum, requireCalendarDate, requiredString } from "@/lib/utils";
 import { runAction } from "@/lib/run-action";
 import { BUYER_CLUSTERS } from "@/lib/labels";
@@ -56,7 +56,7 @@ function partyData(formData: FormData) {
 
 export async function createParty(formData: FormData) {
   return runAction(async () => {
-  await requireRole(MANAGEMENT);
+  await requireRole(MANAGEMENT, editIn("masters"));
   await prisma.party.create({ data: partyData(formData) });
   revalidatePath("/masters/parties");
   return { redirectTo: "/masters/parties" };
@@ -66,7 +66,7 @@ export async function createParty(formData: FormData) {
 /** Create a party and return it (for inline creatable pickers). Does not redirect. */
 export async function createPartyQuick(formData: FormData) {
   return runAction(async () => {
-  await requireRole(MANAGEMENT);
+  await requireRole(MANAGEMENT, editIn("masters"));
   const data = partyData(formData);
   const party = await prisma.party.create({ data });
   revalidatePath("/masters/parties");
@@ -82,7 +82,7 @@ export async function createPartyQuick(formData: FormData) {
 
 export async function updateParty(id: string, formData: FormData) {
   return runAction(async () => {
-  await requireRole(MANAGEMENT);
+  await requireRole(MANAGEMENT, editIn("masters"));
   await prisma.party.update({ where: { id }, data: partyData(formData) });
   revalidatePath("/masters/parties");
   return { redirectTo: "/masters/parties" };
@@ -91,7 +91,7 @@ export async function updateParty(id: string, formData: FormData) {
 
 export async function setPartyActive(id: string, active: boolean) {
   return runAction(async () => {
-    await requireRole(MANAGEMENT);
+    await requireRole(MANAGEMENT, editIn("masters"));
     const party = await prisma.party.findUnique({ where: { id } });
     if (!party) throw new Error("Party not found");
     await prisma.party.update({

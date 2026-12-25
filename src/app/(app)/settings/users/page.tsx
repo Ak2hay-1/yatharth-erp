@@ -1,22 +1,50 @@
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { roleLabel, SUPER_ADMIN_ONLY } from "@/lib/permissions";
-import { Card, Field, Input, PageHeader, Select, Table, Td, Th, Badge } from "@/components/ui";
+import { SUPER_ADMIN_ONLY, accessSummary, parseAccess, roleLabel } from "@/lib/permissions";
+import { AccessFields } from "@/components/access-fields";
+import { DeleteLink } from "@/components/delete-link";
+import { Card, Field, Input, PageHeader, Table, Td, Th, Badge } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { ActionForm } from "@/components/action-form";
 import { createUser, toggleUserActive, updateUser } from "@/server/auth-actions";
 import { formatDate } from "@/lib/utils";
 
-export default async function UsersPage() {
-  await requireRole(SUPER_ADMIN_ONLY);
-  const users = await prisma.user.findMany({ orderBy: { createdAt: "asc" } });
+export default async function UsersPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
+  const me = await requireRole(SUPER_ADMIN_ONLY);
+  const [users, sp] = await Promise.all([
+    prisma.user.findMany({
+      orderBy: { createdAt: "asc" },
+      select: { id: true, name: true, email: true, role: true, access: true, active: true, createdAt: true },
+    }),
+    searchParams,
+  ]);
   return (
     <div>
       <PageHeader
-        title="Users"
-        subtitle="Accounts are created manually here. There is no public sign-up."
+        title="Staff & users"
+        subtitle="Add a login for each person and choose what they can open. Changes apply on their next click."
       />
+      {sp.saved ? <p className="mb-4 text-sm text-ok">Saved.</p> : null}
       <div className="grid gap-6 xl:grid-cols-2">
+        <Card className="h-fit p-6 xl:order-2">
+          <h2 className="font-display mb-1 text-xl">Add staff</h2>
+          <p className="mb-4 text-sm text-muted">Give them the email and password you set here. There is no public sign-up.</p>
+          {/* A new key after each save clears the form for the next person. */}
+          <ActionForm key={users.length} action={createUser} className="space-y-3">
+            <Field label="Name">
+              <Input name="name" required autoComplete="off" />
+            </Field>
+            <Field label="Email">
+              <Input name="email" type="email" required autoComplete="off" />
+            </Field>
+            <Field label="Password (min 8 characters)">
+              <Input name="password" type="password" required minLength={8} autoComplete="new-password" />
+            </Field>
+            <AccessFields />
+            <SubmitButton>Add staff</SubmitButton>
+          </ActionForm>
+        </Card>
+
         <div className="space-y-4">
           <Card className="p-2">
             <Table>
@@ -34,7 +62,12 @@ export default async function UsersPage() {
                   <tr key={u.id}>
                     <Td>{u.name}</Td>
                     <Td>{u.email}</Td>
-                    <Td>{roleLabel(u.role)}</Td>
+                    <Td>
+                      {roleLabel(u.role)}
+                      {u.role === "LIMITED" ? (
+                        <div className="text-xs text-muted">{accessSummary(parseAccess(u.access))}</div>
+                      ) : null}
+                    </Td>
                     <Td>
                       {u.active ? <Badge tone="ok">Active</Badge> : <Badge tone="bad">Inactive</Badge>}
                     </Td>
@@ -53,13 +86,7 @@ export default async function UsersPage() {
                 <Field label="Name">
                   <Input name="name" required defaultValue={u.name} />
                 </Field>
-                <Field label="Role">
-                  <Select name="role" defaultValue={u.role}>
-                    <option value="STAFF">Staff — day-to-day ops</option>
-                    <option value="ADMIN">Admin — ops + finance</option>
-                    <option value="SUPER_ADMIN">Super Admin — full access</option>
-                  </Select>
-                </Field>
+                <AccessFields role={u.role} access={parseAccess(u.access)} />
                 <label className="flex items-center gap-2 text-sm">
                   <input
                     type="checkbox"
@@ -70,42 +97,31 @@ export default async function UsersPage() {
                   Active (can sign in)
                 </label>
                 <Field label="New password (optional, min 8 chars)">
-                  <Input name="password" type="password" minLength={8} placeholder="Leave blank to keep" />
+                  <Input
+                    name="password"
+                    type="password"
+                    minLength={8}
+                    placeholder="Leave blank to keep"
+                    autoComplete="new-password"
+                  />
                 </Field>
                 <div className="flex flex-wrap gap-2">
                   <SubmitButton>Save user</SubmitButton>
                 </div>
               </ActionForm>
-              <ActionForm action={toggleUserActive.bind(null, u.id)} className="mt-3">
-                <SubmitButton>{u.active ? "Deactivate quickly" : "Reactivate quickly"}</SubmitButton>
-              </ActionForm>
+              {u.id !== me.id ? (
+                <div className="mt-3 flex flex-wrap items-start gap-2">
+                  <ActionForm action={toggleUserActive.bind(null, u.id)}>
+                    <SubmitButton variant="secondary">
+                      {u.active ? "Deactivate quickly" : "Reactivate quickly"}
+                    </SubmitButton>
+                  </ActionForm>
+                  <DeleteLink user={me} kind="user" id={u.id} />
+                </div>
+              ) : null}
             </Card>
           ))}
         </div>
-
-        <Card className="h-fit p-6">
-          <h2 className="font-display mb-4 text-xl">Create account</h2>
-          <p className="mb-4 text-sm text-muted">Only Super Admin can create Admin or Staff logins.</p>
-          <ActionForm action={createUser} className="space-y-3">
-            <Field label="Name">
-              <Input name="name" required />
-            </Field>
-            <Field label="Email">
-              <Input name="email" type="email" required />
-            </Field>
-            <Field label="Password">
-              <Input name="password" type="password" required minLength={8} />
-            </Field>
-            <Field label="Role">
-              <Select name="role" defaultValue="STAFF">
-                <option value="STAFF">Staff — day-to-day ops</option>
-                <option value="ADMIN">Admin — ops + finance</option>
-                <option value="SUPER_ADMIN">Super Admin — full access</option>
-              </Select>
-            </Field>
-            <SubmitButton>Create user</SubmitButton>
-          </ActionForm>
-        </Card>
       </div>
     </div>
   );

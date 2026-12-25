@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT } from "@/lib/permissions";
+import { MANAGEMENT, editIn } from "@/lib/permissions";
 import { Card, PageHeader, LinkButton } from "@/components/ui";
 import { LabelEditor } from "@/components/label-editor";
 import { saveItemLabel } from "@/server/labelling";
@@ -13,7 +13,7 @@ export default async function LabellingDetailPage({
   params: Promise<{ itemId: string }>;
   searchParams: Promise<{ saved?: string }>;
 }) {
-  await requireRole(MANAGEMENT);
+  await requireRole(MANAGEMENT, editIn("catalog"));
   const { itemId } = await params;
   const saved = (await searchParams).saved;
   const item = await prisma.item.findUnique({

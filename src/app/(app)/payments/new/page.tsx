@@ -3,15 +3,15 @@ import { PaymentFields } from "@/components/payment-form";
 import { recordPayment } from "@/server/payments";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { FINANCE, MANAGEMENT, can } from "@/lib/permissions";
+import { FINANCE, MANAGEMENT, allowed, editIn } from "@/lib/permissions";
 
 export default async function NewPaymentPage({
   searchParams,
 }: {
   searchParams: Promise<{ direction?: string; partyId?: string }>;
 }) {
-  const user = await requireRole(FINANCE);
-  const canManage = can(user.role, MANAGEMENT);
+  const user = await requireRole(FINANCE, editIn("money"));
+  const canManage = allowed(user, MANAGEMENT, editIn("masters"));
   const sp = await searchParams;
   const direction = sp.direction === "OUT" ? "OUT" : "IN";
 

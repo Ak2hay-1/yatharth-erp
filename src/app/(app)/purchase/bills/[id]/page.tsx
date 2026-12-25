@@ -1,15 +1,18 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { FINANCE } from "@/lib/permissions";
+import { FINANCE, allowed, editIn, viewIn } from "@/lib/permissions";
 import { Card, PageHeader, Table, Td, Th, StatusBadge, LinkButton } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { ActionForm } from "@/components/action-form";
 import { cancelSupplierBill } from "@/server/purchase";
 import { formatDate, money, qty } from "@/lib/utils";
+import { DeleteLink } from "@/components/delete-link";
 
 export default async function BillDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireRole(FINANCE);
+  const user = await requireRole(FINANCE, viewIn("money"));
+  const canPay = allowed(user, FINANCE, editIn("money"));
+  const canCancel = allowed(user, FINANCE);
   const { id } = await params;
   const bill = await prisma.supplierBill.findUnique({
     where: { id },
@@ -24,16 +27,17 @@ export default async function BillDetailPage({ params }: { params: Promise<{ id:
         actions={
           <>
             <StatusBadge status={bill.status} paid={bill.paid} total={bill.total} />
-            {bill.status !== "CANCELLED" && bill.paid <= 0.009 ? (
+            {canCancel && bill.status !== "CANCELLED" && bill.paid <= 0.009 ? (
               <ActionForm action={cancelSupplierBill.bind(null, bill.id)}>
                 <SubmitButton variant="danger">Cancel bill</SubmitButton>
               </ActionForm>
             ) : null}
-            {bill.status === "CONFIRMED" && bill.total - bill.paid > 0.009 ? (
+            {canPay && bill.status === "CONFIRMED" && bill.total - bill.paid > 0.009 ? (
               <LinkButton href={`/payments/new?direction=OUT&partyId=${bill.supplierId}`} variant="secondary">
                 Record payment
               </LinkButton>
             ) : null}
+            <DeleteLink user={user} kind="supplierBill" id={bill.id} />
           </>
         }
       />

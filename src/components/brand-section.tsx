@@ -7,19 +7,20 @@ import { BrandForm } from "@/components/brand-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge, Card, Empty, LinkButton, PageHeader, Panel, StatCard, Table, Td, Th } from "@/components/ui";
 import { DIVISIONS } from "@/lib/divisions";
-import { can, MANAGEMENT } from "@/lib/permissions";
-import { requireUser } from "@/lib/session";
+import { MANAGEMENT, OPS, allowed, viewIn } from "@/lib/permissions";
+import { requireRole } from "@/lib/session";
 import { formatDate, money, qty } from "@/lib/utils";
 import { createBrand, setBrandActive, updateBrand } from "@/server/brands";
 import { brandUnitCost, getBrandDetail, getDivisionOverview, listPrincipals, onHand } from "@/server/brand-section";
+import { DeleteLink } from "@/components/delete-link";
 
 function pct(num: number, den: number) {
   return den > 0 ? `${((num / den) * 100).toFixed(1)}%` : "—";
 }
 
 export async function DivisionOverview({ division }: { division: BusinessDivision }) {
-  const user = await requireUser();
-  const canManage = can(user.role, MANAGEMENT);
+  const user = await requireRole(OPS, viewIn("reports"));
+  const canManage = allowed(user, MANAGEMENT);
   const distribution = division === "DISTRIBUTION";
   const [{ info, rows, unassigned, totals }, principals] = await Promise.all([
     getDivisionOverview(division),
@@ -150,8 +151,8 @@ function Metric({ label, value }: { label: string; value: string }) {
 }
 
 export async function BrandDetail({ division, id }: { division: BusinessDivision; id: string }) {
-  const user = await requireUser();
-  const canManage = can(user.role, MANAGEMENT);
+  const user = await requireRole(OPS, viewIn("reports"));
+  const canManage = allowed(user, MANAGEMENT);
   const detail = await getBrandDetail(id);
   if (!detail || detail.brand.division !== division) notFound();
   const { brand, info, items, metrics, recentSales, recentProduction, recentReceipts } = detail;
@@ -174,6 +175,7 @@ export async function BrandDetail({ division, id }: { division: BusinessDivision
               <ActionForm action={setBrandActive.bind(null, brand.id, !brand.isActive)}>
                 <SubmitButton variant="secondary">{brand.isActive ? "Deactivate brand" : "Reactivate brand"}</SubmitButton>
               </ActionForm>
+              <DeleteLink user={user} kind="brand" id={brand.id} />
             </>
           ) : undefined
         }

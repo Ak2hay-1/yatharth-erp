@@ -63,9 +63,10 @@ At the bottom of the left sidebar, click **Sign out**.
 
 | Role | What you can do |
 |---|---|
+| **Limited staff** | Only the sections the Super Admin gives them, each to **view**, or to **add and edit**. **No** cancelling, deleting or Settings. |
 | **Staff** | Day-to-day work: purchase, GRN, stock, production, sales, quality. **No** finance (bills, payments, reports), **no** recipes edit in menu, **no** Settings. |
-| **Admin** | Everything Staff can do, **plus** supplier bills, payments, reports, and creating/editing masters (items, parties, recipes). **Cannot** manage users or company Settings. |
-| **Super Admin** | Full access, including **Settings** (company details, backup) and **Users** (create logins). |
+| **Admin** | Everything Staff can do, **plus** supplier bills, payments, reports, and creating/editing masters (items, parties, recipes). **Cannot** delete records, manage users or open company Settings. |
+| **Super Admin** | Full access, including **Settings** (company details, website sync), **Staff & users** (create logins) and **deleting** records. |
 
 Your name and role appear at the bottom of the sidebar.
 
@@ -74,7 +75,7 @@ Your name and role appear at the bottom of the sidebar.
 Do this once when the plant starts using the system:
 
 1. **Settings** → fill **company** trade name, legal name, address, **FSSAI**, phone, bank details. Turn on **Charge GST** only when you have a **GSTIN** (required when GST is on).
-2. **Settings → Users** → create Admin and Staff accounts. Change default passwords.
+2. **Setup → Staff & users** → create a login for each person and choose what they can open. Change default passwords.
 3. **Masters → Items** → add raw, packing, and finished SKUs.
 4. **Masters → Parties** → add suppliers and customers.
 5. **Masters → Recipes** → link each finished product to its ingredients.
@@ -98,7 +99,7 @@ The left sidebar is grouped like a plant day. Use the collapse control if links 
 | **Money** | Payments, Reports | Cash in/out and registers |
 | **Quality** | Complaints, SOPs, Documents | Feedback and plant files |
 | **Masters** | Items, Parties, Recipes, Product costing, Labelling, Product images, Website catalog | Master lists + public catalogue |
-| **Setup** | Settings | Company, users, website sync (Super Admin) |
+| **Setup** | Staff & users, Settings | Logins, company, website sync (Super Admin) |
 
 ### Search
 
@@ -211,7 +212,7 @@ Use this path when winning a new hotel / restaurant / institutional buyer:
 
 ## 7. Money (Payments & Reports)
 
-*(Admin and Super Admin)*
+*(Admin, Super Admin, and limited staff who were given Bills & payments or Reports)*
 
 ### Payments
 
@@ -298,9 +299,11 @@ Open it every morning before planning purchases and production.
 
 1. **Settings** — Charge GST toggle, GSTIN (when GST on), FSSAI, address, bank (appear on printed invoices).
 2. **Default rate markups** — B2B, wholesale, distributor, MRP % used by Product costing.
-3. **Settings → Users** — create Admin / Staff / Super Admin; deactivate, change role, or reset password.
+3. **Staff & users** — create Limited staff / Staff / Admin / Super Admin; deactivate, change role, or reset password. For Limited staff, set each section to No, View or Add & edit. A change applies on their next click.
 4. **Website sync** — enable, set the VM API URL and shared secret, then **Publish to website** so the public price list stays current.
 5. **Database backups** — managed by the cloud host (Neon). No local `.db` download in the web ERP.
+6. **Delete** — only the Super Admin sees it, on each record’s own page. It first shows what goes and what stands in the way, for example a payment on an invoice. To undo a wrong entry but keep it on record, use **Cancel** instead.
+7. **Clear all data** — runs once. Shows how many records go, gives you a backup to download, and keeps logins and company details.
 
 ---
 
@@ -320,12 +323,12 @@ Open it every morning before planning purchases and production.
 
 | Problem | What to try |
 |---|---|
-| Cannot see Payments / Reports / Bills | You are **Staff** — ask Admin, or get your role upgraded |
+| Cannot see Payments / Reports / Bills | Your login does not include them — ask the **Super Admin** |
 | Cannot confirm invoice / order | Check **credit limit** on the customer; check stock |
 | Stock looks wrong | Use **Movements** to audit; correct with **Adjust**, not by editing numbers |
-| No login / wrong password | Ask **Super Admin** (Settings → Users) |
+| No login / wrong password | Ask **Super Admin** (Staff & users) |
 | Invoice print blank / wrong header | Super Admin must fill **Settings** company details |
-| Menu item missing | Your role does not include that area — see [Your role](#13-your-role-what-you-can-see) |
+| Menu item missing | Your login does not include that section — see [Your role](#13-your-role-what-you-can-see) |
 
 ---
 
@@ -357,7 +360,11 @@ Open `docs/USER_MANUAL.md` on GitHub → use your browser’s print / reader mod
 | View items & parties | ✓ | ✓ | ✓ |
 | Create/edit items, parties, recipes | | ✓ | ✓ |
 | Supplier bills, payments, reports | | ✓ | ✓ |
-| Company settings, users, backup | | | ✓ |
+| Cancel an order, invoice or receipt | ✓ | ✓ | ✓ |
+| Delete a record | | | ✓ |
+| Company settings, staff & users, clear all data | | | ✓ |
+
+**Limited staff** see only the sections the Super Admin ticks for them, and never cancel or delete.
 
 ---
 

@@ -1,8 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import { Card, PageHeader, Table, Td, Th, Empty } from "@/components/ui";
 import { formatDate, qty } from "@/lib/utils";
+import { requireRole } from "@/lib/session";
+import { OPS, isSuperAdmin, viewIn } from "@/lib/permissions";
+import { DeleteLink } from "@/components/delete-link";
+import { isLooseMove } from "@/lib/stock-refs";
 
 export default async function MovesPage() {
+  const user = await requireRole(OPS, viewIn("inventory"));
   const moves = await prisma.stockMove.findMany({
     take: 200,
     orderBy: { createdAt: "desc" },
@@ -25,6 +30,7 @@ export default async function MovesPage() {
                 <Th>Cause</Th>
                 <Th>Qty</Th>
                 <Th>Ref</Th>
+                {isSuperAdmin(user) ? <Th /> : null}
               </tr>
             </thead>
             <tbody>
@@ -39,6 +45,11 @@ export default async function MovesPage() {
                   <Td className="text-xs text-muted">
                     {m.refType} {m.notes}
                   </Td>
+                  {isSuperAdmin(user) ? (
+                    <Td>
+                      {isLooseMove(m.refType) ? <DeleteLink user={user} kind="stockMove" id={m.id} compact /> : null}
+                    </Td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>

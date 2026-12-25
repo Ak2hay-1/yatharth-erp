@@ -2,6 +2,7 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import type { Role } from "@prisma/client";
+import { normalizeRole } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
 /** How often a signed-in user's role and active flag are re-read from the database. */
@@ -88,7 +89,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     async session({ session, token }) {
       if (session.user) {
         session.user.id = String(token.id ?? "");
-        session.user.role = (token.role as Role) ?? "STAFF";
+        // Shown for display only: requireUser re-reads the role and access from the database.
+        session.user.role = normalizeRole(token.role as Role | undefined);
         if (typeof token.name === "string") session.user.name = token.name;
       }
       return session;

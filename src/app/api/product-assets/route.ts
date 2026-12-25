@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import type { ProductAssetKind } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/session";
-import { can, OPS } from "@/lib/permissions";
+import { OPS, allowed, editIn } from "@/lib/permissions";
 import { sanitizeFileName } from "@/lib/document-storage";
 import { productImageError, productImageExtension } from "@/lib/product-image";
 import { deleteR2Object, putR2Object, r2Configured, toR2StorageKey } from "@/lib/r2";
@@ -22,7 +22,7 @@ function kindOf(value: FormDataEntryValue | null): ProductAssetKind {
 export async function POST(request: Request) {
   const user = await getSessionUser();
   if (!user) return new Response("Sign in to upload.", { status: 401 });
-  if (!can(user.role, OPS)) return new Response("You cannot upload product images.", { status: 403 });
+  if (!allowed(user, OPS, editIn("masters", "catalog"))) return new Response("You cannot upload product images.", { status: 403 });
   if (!r2Configured()) return new Response("Image storage is not configured.", { status: 503 });
 
   let form: FormData;

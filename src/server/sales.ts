@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { CustomerChannel, Prisma, SalesOrderKind } from "@prisma/client";
 import { prisma, withTransaction } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { OPS } from "@/lib/permissions";
+import { OPS, editIn } from "@/lib/permissions";
 import { addDays, parseCalendarDateTime, requireCalendarDate, requiredString, startOfTodayIst } from "@/lib/utils";
 import { assertGstReady, effectiveGstRate, isInterstate, sumTax, taxLine, type TaxLine } from "@/lib/gst";
 import { nextNumberTx } from "@/server/numbers";
@@ -47,7 +47,7 @@ async function markCustomerOrdered(tx: Prisma.TransactionClient, customerId: str
 
 export async function createSalesOrder(formData: FormData) {
   return runAction(async () => {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("sales"));
   const customerId = requiredString(formData.get("customerId"), "Customer");
   const customer = await prisma.party.findUnique({ where: { id: customerId } });
   if (!customer) throw new Error("Customer not found");
@@ -81,7 +81,7 @@ export async function createSalesOrder(formData: FormData) {
 
 export async function confirmSalesOrder(id: string) {
   return runAction(async () => {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("sales"));
   const so = await prisma.salesOrder.findUnique({ where: { id }, include: { lines: true } });
   if (!so || so.status !== "DRAFT") throw new Error("Only draft orders can be confirmed");
   await withTransaction(async (tx) => {
@@ -106,7 +106,7 @@ export async function confirmSalesOrder(id: string) {
 
 export async function saveTrialFeedback(id: string, formData: FormData) {
   return runAction(async () => {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("sales"));
   await prisma.salesOrder.update({
     where: { id },
     data: {
@@ -301,7 +301,7 @@ async function buildInvoiceFromLines(
 
 export async function createInvoiceFromOrder(id: string) {
   return runAction(async () => {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("sales"));
   const so = await prisma.salesOrder.findUnique({
     where: { id },
     include: { lines: true },
@@ -334,7 +334,7 @@ export async function createInvoiceFromOrder(id: string) {
 
 export async function confirmInvoice(id: string) {
   return runAction(async () => {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("sales"));
   await withTransaction(async (tx) => {
     const invoice = await tx.invoice.findUnique({
       where: { id },
@@ -455,7 +455,7 @@ export async function confirmInvoice(id: string) {
 
 export async function createCounterSale(formData: FormData) {
   return runAction(async () => {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("sales"));
   const customerId = requiredString(formData.get("customerId"), "Customer");
   const customer = await prisma.party.findUnique({ where: { id: customerId } });
   if (!customer) throw new Error("Customer not found");
@@ -479,7 +479,7 @@ export async function createCounterSale(formData: FormData) {
 
 export async function updateSalesOrder(id: string, formData: FormData) {
   return runAction(async () => {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("sales"));
   const so = await prisma.salesOrder.findUnique({ where: { id } });
   if (!so || so.status !== "DRAFT") throw new Error("Only draft orders can be edited");
   const customerId = requiredString(formData.get("customerId"), "Customer");
@@ -531,7 +531,7 @@ export async function cancelSalesOrder(id: string) {
 
 export async function updateDraftInvoice(id: string, formData: FormData) {
   return runAction(async () => {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("sales"));
   const invoice = await prisma.invoice.findUnique({ where: { id } });
   if (!invoice || invoice.status !== "DRAFT") throw new Error("Only draft invoices can be edited");
   const lines = parseLines(formData);
@@ -605,7 +605,7 @@ export async function cancelInvoice(id: string) {
       throw new Error("This invoice cannot be cancelled");
     }
     if (invoice.status === "CONFIRMED") {
-      if (invoice.paid > 0.009) throw new Error("Void the payment before cancelling this invoice");
+      if (invoice.paid > 0.009) throw new Error("This invoice has a payment. Ask the Super Admin to delete the payment before cancelling it");
       await postStockAdjustments(
         tx,
         invoice.lines.flatMap((line) =>
@@ -639,7 +639,7 @@ export async function cancelInvoice(id: string) {
 
 export async function repeatLastOrder(customerId: string) {
   return runAction(async () => {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("sales"));
   const last = await prisma.salesOrder.findFirst({
     where: { customerId, kind: "COMMERCIAL", status: { not: "CANCELLED" } },
     include: { lines: true, customer: true },
@@ -669,7 +669,7 @@ export async function repeatLastOrder(customerId: string) {
 
 export async function repeatFromInvoice(invoiceId: string) {
   return runAction(async () => {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("sales"));
   const inv = await prisma.invoice.findUnique({
     where: { id: invoiceId },
     include: { lines: true },
@@ -704,7 +704,7 @@ export async function repeatFromInvoice(invoiceId: string) {
 
 export async function saveDispatchChecklist(id: string, formData: FormData) {
   return runAction(async () => {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("sales"));
   const existing = await prisma.deliveryChallan.findUnique({
     where: { id },
     select: { invoiceId: true, invoice: { select: { status: true } } },

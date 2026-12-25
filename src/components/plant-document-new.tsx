@@ -4,7 +4,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { ActionForm } from "@/components/action-form";
 import { createPlantDocument } from "@/server/documents";
 import { requireRole } from "@/lib/session";
-import { OPS } from "@/lib/permissions";
+import { OPS, editIn } from "@/lib/permissions";
 import { DOCUMENT_TAGS } from "@/lib/labels";
 import { MermaidEditorField } from "@/components/mermaid-editor";
 
@@ -14,7 +14,7 @@ const META: Record<DocumentCategory, { title: string; back: string }> = {
 };
 
 export async function PlantDocumentNew({ category }: { category: DocumentCategory }) {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("quality"));
   const meta = META[category];
 
   return (

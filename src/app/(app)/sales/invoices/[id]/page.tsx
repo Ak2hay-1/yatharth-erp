@@ -15,13 +15,18 @@ import { getStockHints } from "@/server/stock";
 import { customerOutstanding } from "@/server/credit";
 import { formatDate, money, qty, toInputDate, toInputDateTime } from "@/lib/utils";
 import { labelOf, ORDER_KINDS } from "@/lib/labels";
-import { requireUser } from "@/lib/session";
-import { MANAGEMENT, can } from "@/lib/permissions";
+import { requireRole } from "@/lib/session";
+import { FINANCE, MANAGEMENT, OPS, allowed, editIn, viewIn } from "@/lib/permissions";
 import { SELLABLE_TYPES } from "@/lib/divisions";
+import { DeleteLink } from "@/components/delete-link";
+import { CATALOG_SELECT, pickerItems } from "@/lib/catalog-select";
 
 export default async function InvoiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const user = await requireUser();
-  const canManage = can(user.role, MANAGEMENT);
+  const user = await requireRole(OPS, viewIn("sales"));
+  const canEdit = allowed(user, OPS, editIn("sales"));
+  const canCancel = allowed(user, OPS);
+  const canCollect = allowed(user, FINANCE, editIn("money"));
+  const canManage = allowed(user, MANAGEMENT, editIn("masters"));
   const { id } = await params;
   const inv = await prisma.invoice.findUnique({
     where: { id },
@@ -38,10 +43,15 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const overLimit =
     inv.customer.creditLimit > 0 && inv.kind === "COMMERCIAL" && exposure > inv.customer.creditLimit;
   const challan = inv.challans[0];
+  const editing = inv.status === "DRAFT" && canEdit;
   const [fgItems, stockHints] =
-    inv.status === "DRAFT"
+    editing
       ? await Promise.all([
-          prisma.item.findMany({ where: { isActive: true, type: { in: SELLABLE_TYPES } }, orderBy: { name: "asc" } }),
+          prisma.item.findMany({
+            where: { isActive: true, type: { in: SELLABLE_TYPES } },
+            select: CATALOG_SELECT,
+            orderBy: { name: "asc" },
+          }),
           getStockHints(),
         ])
       : [[], {} as Awaited<ReturnType<typeof getStockHints>>];
@@ -64,19 +74,24 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
                     Print challan
                   </LinkButton>
                 ) : null}
-                <LinkButton href={`/payments/new?direction=IN&partyId=${inv.customerId}`} variant="secondary">
-                  Record receipt
-                </LinkButton>
-                <ActionForm action={repeatFromInvoice.bind(null, inv.id)}>
-                  <SubmitButton variant="secondary">Repeat as new order</SubmitButton>
-                </ActionForm>
-                {inv.paid <= 0.009 ? (
+                {canCollect ? (
+                  <LinkButton href={`/payments/new?direction=IN&partyId=${inv.customerId}`} variant="secondary">
+                    Record receipt
+                  </LinkButton>
+                ) : null}
+                {canEdit ? (
+                  <ActionForm action={repeatFromInvoice.bind(null, inv.id)}>
+                    <SubmitButton variant="secondary">Repeat as new order</SubmitButton>
+                  </ActionForm>
+                ) : null}
+                {canCancel && inv.paid <= 0.009 ? (
                   <ActionForm action={cancelInvoice.bind(null, inv.id)}>
                     <SubmitButton variant="danger">Void invoice</SubmitButton>
                   </ActionForm>
                 ) : null}
               </>
             ) : null}
+            <DeleteLink user={user} kind="invoice" id={inv.id} />
           </>
         }
       />
@@ -151,11 +166,11 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
               </div>
             ) : null}
           </div>
-          {inv.status === "DRAFT" ? (
+          {editing ? (
             <div className="mt-6 space-y-4">
               <ActionForm action={updateDraftInvoice.bind(null, inv.id)} className="space-y-3">
                 <LineEditor
-                  items={fgItems}
+                  items={pickerItems(fgItems, user)}
                   showStock
                   stockHints={stockHints}
                   canCreate={canManage}
@@ -172,9 +187,11 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
                 <ActionForm action={confirmInvoice.bind(null, inv.id)}>
                   <SubmitButton>Confirm invoice (issue stock FEFO)</SubmitButton>
                 </ActionForm>
-                <ActionForm action={cancelInvoice.bind(null, inv.id)}>
-                  <SubmitButton variant="danger">Cancel draft</SubmitButton>
-                </ActionForm>
+                {canCancel ? (
+                  <ActionForm action={cancelInvoice.bind(null, inv.id)}>
+                    <SubmitButton variant="danger">Cancel draft</SubmitButton>
+                  </ActionForm>
+                ) : null}
               </div>
             </div>
           ) : null}
@@ -183,7 +200,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
         {challan ? (
           <Card className="p-5">
             <h2 className="font-display mb-3 text-xl">Cold-chain dispatch checklist · {challan.number}</h2>
-            {inv.status === "CONFIRMED" ? (
+            {inv.status === "CONFIRMED" && canEdit ? (
               <ActionForm action={saveDispatchChecklist.bind(null, challan.id)} className="grid gap-3 md:grid-cols-2">
                 <Field label="Vehicle no">
                   <Input name="vehicleNo" defaultValue={challan.vehicleNo} />
@@ -215,7 +232,9 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
               </ActionForm>
             ) : (
               <p className="text-sm text-muted">
-                Dispatch checklist is locked because this invoice is {inv.status.toLowerCase()}.
+                {inv.status === "CONFIRMED"
+                  ? "Your account can see this invoice but not change its dispatch checklist."
+                  : `Dispatch checklist is locked because this invoice is ${inv.status.toLowerCase()}.`}
                 {challan.vehicleNo ? ` Vehicle: ${challan.vehicleNo}.` : ""}
               </p>
             )}

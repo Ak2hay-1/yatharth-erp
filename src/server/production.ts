@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma, withTransaction } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { OPS } from "@/lib/permissions";
+import { OPS, editIn } from "@/lib/permissions";
 import { addDays, parseNum, requireCalendarDate, requiredString, round3 } from "@/lib/utils";
 import { nextNumberTx } from "@/server/numbers";
 import { addStockMany, consumeStockLines, postStockAdjustments } from "@/server/stock";
@@ -16,7 +16,7 @@ function formDate(formData: FormData, key: string, label: string) {
 
 export async function createWorkOrder(formData: FormData) {
   return runAction(async () => {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("production"));
   const wo = await withTransaction(async (tx) => {
     const number = await nextNumberTx(tx, "WO");
     return tx.workOrder.create({
@@ -55,7 +55,7 @@ export async function cancelWorkOrder(id: string) {
 
 export async function startWorkOrder(id: string) {
   return runAction(async () => {
-    await requireRole(OPS);
+    await requireRole(OPS, editIn("production"));
     const wo = await prisma.workOrder.findUnique({ where: { id } });
     if (!wo) throw new Error("Work order not found");
     if (wo.status === "CANCELLED") throw new Error("Work order is cancelled");
@@ -158,7 +158,7 @@ export async function reverseWorkOrder(id: string) {
 
 export async function produceBatch(formData: FormData) {
   return runAction(async () => {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("production"));
   const workOrderId = requiredString(formData.get("workOrderId"), "Work order");
   const outputQty = parseNum(formData.get("outputQty"));
   const wastageQty = parseNum(formData.get("wastageQty"));

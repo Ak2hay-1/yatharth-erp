@@ -65,16 +65,20 @@ export const MANUAL_SECTIONS: ManualSection[] = [
         headers: ["Role", "What you can do"],
         rows: [
           [
+            "Limited staff",
+            "Only the sections the Super Admin gives them, each to view, or to add and edit. No cancelling, deleting or Settings.",
+          ],
+          [
             "Staff",
             "Purchase, GRN, stock, production, sales, quality. No finance, no Settings, no user creation.",
           ],
           [
             "Admin",
-            "Everything Staff can do, plus bills, payments, reports, and editing items/parties/recipes. Cannot manage users or Settings.",
+            "Everything Staff can do, plus bills, payments, reports, and editing items/parties/recipes. Cannot delete, manage users or open Settings.",
           ],
           [
             "Super Admin",
-            "Full access including Settings (company, website sync) and Users (create logins).",
+            "Full access including Settings (company, website sync), Staff & users (create logins) and deleting records.",
           ],
         ],
       },
@@ -92,7 +96,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
         type: "ol",
         items: [
           "Settings — enter company name, address, FSSAI, phone, and bank details. Turn on Charge GST only when you have a GSTIN (required when GST is on); invoices then add CGST/SGST/IGST from item rates.",
-          "Settings → Users — create Admin and Staff accounts; change default passwords.",
+          "Staff & users — create a login for each person and choose what they can open; change default passwords.",
           "Masters → Items — add raw, packing, and finished SKUs.",
           "Masters → Parties — add suppliers and customers.",
           "Masters → Recipes — link each finished product to its ingredients.",
@@ -129,7 +133,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
             "Items, Parties, Product costing, Labelling, Product images, Website catalog",
             "Setup lists and public catalogue",
           ],
-          ["Setup", "Settings", "Company, users, website sync (Super Admin)"],
+          ["Setup", "Staff & users, Settings", "Logins, company, website sync (Super Admin)"],
         ],
       },
       {
@@ -268,7 +272,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
     blocks: [
       {
         type: "p",
-        text: "Available to Admin and Super Admin.",
+        text: "Available to Admin, Super Admin and limited staff who were given Bills & payments or Reports.",
       },
       {
         type: "ul",
@@ -353,7 +357,9 @@ export const MANUAL_SECTIONS: ManualSection[] = [
         items: [
           "Company details print on invoices — keep Charge GST, GSTIN, and FSSAI correct.",
           "Default rate markups (B2B, wholesale, distributor, MRP %) for Product costing.",
-          "Users — only Super Admin creates logins; can deactivate, change role, reset password.",
+          "Staff & users — only Super Admin creates logins; can deactivate, change role, reset password. For Limited staff, set each section to No, View or Add & edit. A change applies on their next click.",
+          "Delete — only Super Admin sees it, on each record’s own page. It first shows what goes and what stands in the way, for example a payment on an invoice. To undo a wrong entry but keep it on record, use Cancel instead.",
+          "Clear all data — Super Admin only, runs once. Shows how many records go, gives you a backup to download, and keeps logins and company details.",
           "Database backups are managed by the cloud host (Neon) — not via a local file download.",
           "Website sync — Super Admin only. Enable, paste the VM API URL and shared secret, then click Publish to website so the public price list and product photos stay current.",
         ],
@@ -386,12 +392,13 @@ export const MANUAL_SECTIONS: ManualSection[] = [
         type: "table",
         headers: ["Problem", "What to try"],
         rows: [
-          ["Cannot see Payments / Reports / Bills", "You are Staff — ask Admin or get your role upgraded"],
+          ["Cannot see Payments / Reports / Bills", "Your login does not include them — ask the Super Admin"],
           ["Cannot confirm invoice / order", "Check customer credit limit and available stock"],
           ["Stock looks wrong", "Audit Movements; correct with Adjust — do not invent numbers"],
-          ["No login / wrong password", "Ask Super Admin (Settings → Users)"],
+          ["No login / wrong password", "Ask Super Admin (Staff & users)"],
           ["Invoice header wrong / blank", "Super Admin must fill Settings company details"],
-          ["Menu item missing", "Your role does not include that area"],
+          ["Menu item missing", "Your login does not include that section — ask the Super Admin"],
+          ["No Delete button", "Only the Super Admin can delete. Use Cancel, or ask them"],
         ],
       },
     ],

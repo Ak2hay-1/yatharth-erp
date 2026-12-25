@@ -5,6 +5,8 @@ import { Card, PageHeader, Table, Td, Th, LinkButton, StatusBadge, Empty } from 
 import { ListPager, SortLink } from "@/components/list-pager";
 import { DEFAULT_PAGE_SIZE, pageSkip, parsePage, parseSortDir, parseSortKey } from "@/lib/list-page";
 import { formatDate, qty } from "@/lib/utils";
+import { requireRole } from "@/lib/session";
+import { OPS, allowed, editIn, viewIn } from "@/lib/permissions";
 
 const SORT_KEYS = ["number", "date", "plannedQty", "createdAt"] as const;
 
@@ -13,6 +15,8 @@ export default async function WorkOrdersPage({
 }: {
   searchParams: Promise<{ page?: string; sort?: string; dir?: string }>;
 }) {
+  const user = await requireRole(OPS, viewIn("production"));
+  const canEdit = allowed(user, OPS, editIn("production"));
   const sp = await searchParams;
   const page = parsePage(sp.page);
   const sort = parseSortKey(sp.sort, SORT_KEYS, "createdAt");
@@ -34,7 +38,7 @@ export default async function WorkOrdersPage({
       <PageHeader
         title="Work orders"
         subtitle="Plan a batch, start it, then complete it. Raw materials are consumed by FEFO."
-        actions={<LinkButton href="/production/orders/new">New work order</LinkButton>}
+        actions={canEdit ? <LinkButton href="/production/orders/new">New work order</LinkButton> : undefined}
       />
       <Card className="p-2">
         {rows.length === 0 ? (

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { OPS } from "@/lib/permissions";
+import { OPS, viewIn } from "@/lib/permissions";
 import { endOfDayIst, startOfTodayIst } from "@/lib/utils";
 import { ApiError, handle, iso, json, requireApiUser } from "@/lib/mobile/api";
 
@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 /** One item with its lots that still hold stock, earliest expiry first. */
 export async function GET(request: Request, context: { params: Promise<{ itemId: string }> }) {
   return handle(async () => {
-    await requireApiUser(request, OPS);
+    await requireApiUser(request, OPS, viewIn("inventory"));
     const { itemId } = await context.params;
     const item = await prisma.item.findUnique({
       where: { id: itemId },

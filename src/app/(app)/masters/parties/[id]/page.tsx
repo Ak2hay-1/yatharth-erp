@@ -7,14 +7,16 @@ import { setPartyActive, updateParty } from "@/server/parties";
 import { repeatLastOrder } from "@/server/sales";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT } from "@/lib/permissions";
+import { MANAGEMENT, OPS, allowed, editIn } from "@/lib/permissions";
+import { DeleteLink } from "@/components/delete-link";
 
 export default async function EditPartyPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireRole(MANAGEMENT);
+  const user = await requireRole(MANAGEMENT, editIn("masters"));
   const { id } = await params;
   const party = await prisma.party.findUnique({ where: { id } });
   if (!party) notFound();
-  const canReorder = party.kind === "CUSTOMER" || party.kind === "BOTH";
+  const canReorder =
+    (party.kind === "CUSTOMER" || party.kind === "BOTH") && allowed(user, OPS, editIn("sales"));
   return (
     <div>
       <PageHeader
@@ -29,6 +31,7 @@ export default async function EditPartyPage({ params }: { params: Promise<{ id: 
             <ActionForm action={setPartyActive.bind(null, party.id, !party.isActive)}>
               <SubmitButton variant="secondary">{party.isActive ? "Deactivate" : "Reactivate"}</SubmitButton>
             </ActionForm>
+            <DeleteLink user={user} kind="party" id={party.id} />
           </>
         }
       />

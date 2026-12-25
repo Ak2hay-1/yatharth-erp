@@ -7,8 +7,13 @@ import { deleteComplaintAttachment, updateComplaint } from "@/server/complaints"
 import { formatDate } from "@/lib/utils";
 import { formatFileSize } from "@/lib/document-storage";
 import { COMPLAINT_ISSUES, COMPLAINT_STATUSES, labelOf } from "@/lib/labels";
+import { requireRole } from "@/lib/session";
+import { DeleteLink } from "@/components/delete-link";
+import { OPS, allowed, editIn, isSuperAdmin, viewIn } from "@/lib/permissions";
 
 export default async function ComplaintDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireRole(OPS, viewIn("quality"));
+  const canEdit = allowed(user, OPS, editIn("quality"));
   const { id } = await params;
   const row = await prisma.complaint.findUnique({
     where: { id },
@@ -31,6 +36,7 @@ export default async function ComplaintDetailPage({ params }: { params: Promise<
             <LinkButton href={`/api/complaints/${row.id}/rca-pack`} variant="secondary">
               Download RCA pack
             </LinkButton>
+            <DeleteLink user={user} kind="complaint" id={row.id} />
           </div>
         }
       />
@@ -39,6 +45,7 @@ export default async function ComplaintDetailPage({ params }: { params: Promise<
           <span className="text-muted">SKU / lot</span> {row.item?.name ?? "—"} / {row.batch?.lotNo ?? "—"}
         </p>
         <p className="rounded-lg bg-bg p-3 text-sm">{row.description}</p>
+        {canEdit ? (
         <form action={updateComplaint.bind(null, row.id)} className="grid gap-3" encType="multipart/form-data">
           <Field label="Status">
             <Select name="status" defaultValue={row.status}>
@@ -72,6 +79,21 @@ export default async function ComplaintDetailPage({ params }: { params: Promise<
           </Field>
           <SubmitButton>Update loop</SubmitButton>
         </form>
+        ) : (
+          <dl className="space-y-3 text-sm">
+            {[
+              ["Root cause", row.rootCause],
+              ["Correction", row.correction],
+              ["New sample / validation", row.resampleNotes],
+              ["SOP / BMR / QC note", row.sopNote],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-muted">{label}</dt>
+                <dd className="whitespace-pre-wrap">{value || "—"}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
 
         <div className="border-t border-line pt-4">
           <h2 className="font-display mb-2 text-lg">Attachments</h2>
@@ -88,11 +110,13 @@ export default async function ComplaintDetailPage({ params }: { params: Promise<
                     {a.fileName}
                   </a>
                   <span className="text-xs text-muted">{formatFileSize(a.sizeBytes)}</span>
-                  <ActionForm action={deleteComplaintAttachment.bind(null, a.id)}>
-                    <Button type="submit" variant="danger">
-                      Remove
-                    </Button>
-                  </ActionForm>
+                  {isSuperAdmin(user) ? (
+                    <ActionForm action={deleteComplaintAttachment.bind(null, a.id)}>
+                      <Button type="submit" variant="danger">
+                        Delete
+                      </Button>
+                    </ActionForm>
+                  ) : null}
                 </li>
               ))}
             </ul>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT } from "@/lib/permissions";
+import { MANAGEMENT, allowed, editIn, viewIn } from "@/lib/permissions";
 import { Card, PageHeader, Table, Td, Th, Empty, Badge } from "@/components/ui";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
@@ -15,7 +15,8 @@ export default async function LabellingListPage({
 }: {
   searchParams: Promise<{ page?: string }>;
 }) {
-  await requireRole(MANAGEMENT);
+  const user = await requireRole(MANAGEMENT, viewIn("catalog"));
+  const canEdit = allowed(user, MANAGEMENT, editIn("catalog"));
   const sp = await searchParams;
   const page = parsePage(sp.page);
   const query = { page: String(page) };
@@ -77,7 +78,16 @@ export default async function LabellingListPage({
                         )}
                       </Td>
                       <Td>
-                        {i.label ? (
+                        {!canEdit ? (
+                          i.label ? (
+                            <Link
+                              href={`/print/label/${i.id}`}
+                              className="text-sm font-semibold text-saffron hover:underline"
+                            >
+                              View
+                            </Link>
+                          ) : null
+                        ) : i.label ? (
                           <Link
                             href={`/masters/labelling/${i.id}`}
                             className="text-sm font-semibold text-saffron hover:underline"

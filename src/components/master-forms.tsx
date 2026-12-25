@@ -12,10 +12,13 @@ export function RecipeForm({
   action,
   items,
   recipe,
+  canCreateItems = true,
 }: {
   action: (formData: FormData) => Promise<unknown> | void;
   items: CatalogItem[];
   recipe?: Recipe & { lines: RecipeLine[] };
+  /** Whether this user may add a new item from the pickers. */
+  canCreateItems?: boolean;
 }) {
   const catalog: CatalogItem[] = items.map((item) => ({
     id: item.id,
@@ -50,7 +53,7 @@ export function RecipeForm({
             defaultValue={recipe?.finishedItemId ?? ""}
             placeholder="Type finished SKU"
             create="item"
-            canCreate={!recipe}
+            canCreate={!recipe && canCreateItems}
             defaultType="FINISHED"
             items={finished}
             disabled={!!recipe}
@@ -69,7 +72,7 @@ export function RecipeForm({
           items={ingredients}
           initial={initial}
           rateField="purchasePrice"
-          canCreate
+          canCreate={canCreateItems}
           defaultType="RAW"
           unitMode="recipe"
         />

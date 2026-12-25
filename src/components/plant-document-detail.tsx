@@ -1,17 +1,18 @@
 import { notFound } from "next/navigation";
 import type { ContentLocale, DocumentCategory } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { Card, Field, Input, PageHeader, Select, Textarea, Badge, Button, LinkButton } from "@/components/ui";
+import { Card, Field, Input, PageHeader, Select, Textarea, Badge, LinkButton } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { ActionForm } from "@/components/action-form";
-import { deletePlantDocument, saveSopTranslation, updatePlantDocument } from "@/server/documents";
+import { saveSopTranslation, updatePlantDocument } from "@/server/documents";
 import { formatDate } from "@/lib/utils";
 import { formatFileSize } from "@/lib/document-storage";
 import { CONTENT_LOCALES, DOCUMENT_TAGS, SOP_LOCALES, labelOf } from "@/lib/labels";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT, OPS, can } from "@/lib/permissions";
+import { OPS, allowed, editIn, viewIn } from "@/lib/permissions";
 import { MermaidEditorField, MermaidPreview } from "@/components/mermaid-editor";
 import { PrintButton } from "@/components/print-button";
+import { DeleteLink } from "@/components/delete-link";
 
 const BASE: Record<DocumentCategory, string> = {
   SOP: "/quality/sops",
@@ -34,7 +35,8 @@ export async function PlantDocumentDetail({
   id: string;
   localeRaw?: string;
 }) {
-  const user = await requireRole(OPS);
+  const user = await requireRole(OPS, viewIn("quality"));
+  const canEdit = allowed(user, OPS, editIn("quality"));
   const locale = parseLocale(localeRaw);
   const row = await prisma.plantDocument.findUnique({
     where: { id },
@@ -52,7 +54,6 @@ export async function PlantDocumentDetail({
   const notes = locale === "en_IN" ? row.notes : translation?.notes || "";
 
   const base = BASE[category];
-  const canDelete = can(user.role, MANAGEMENT);
   const saveAction =
     category === "SOP" && locale !== "en_IN"
       ? saveSopTranslation.bind(null, row.id)
@@ -74,6 +75,7 @@ export async function PlantDocumentDetail({
             <LinkButton href={base} variant="secondary">
               Back to list
             </LinkButton>
+            <DeleteLink user={user} kind="document" id={row.id} />
           </div>
         }
       />
@@ -112,6 +114,7 @@ export async function PlantDocumentDetail({
             {category === "SOP" ? <Badge tone="ok">{labelOf(CONTENT_LOCALES, locale)}</Badge> : null}
           </div>
 
+          {canEdit ? (
           <ActionForm action={saveAction} className="grid gap-3">
             <input type="hidden" name="locale" value={locale} />
             <input type="hidden" name="viewLocale" value={locale} />
@@ -168,13 +171,8 @@ export async function PlantDocumentDetail({
             </Field>
             <SubmitButton>Save changes</SubmitButton>
           </ActionForm>
-
-          {canDelete && locale === "en_IN" ? (
-            <ActionForm action={deletePlantDocument.bind(null, row.id)} className="border-t border-line pt-4">
-              <Button type="submit" variant="danger">
-                Delete {category === "SOP" ? "SOP" : "document"}
-              </Button>
-            </ActionForm>
+          ) : notes ? (
+            <p className="whitespace-pre-wrap text-sm">{notes}</p>
           ) : null}
         </Card>
 

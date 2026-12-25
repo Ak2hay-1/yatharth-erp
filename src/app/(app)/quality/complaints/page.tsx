@@ -5,12 +5,16 @@ import { ListPager } from "@/components/list-pager";
 import { DEFAULT_PAGE_SIZE, pageSkip, parsePage } from "@/lib/list-page";
 import { formatDate } from "@/lib/utils";
 import { COMPLAINT_ISSUES, COMPLAINT_STATUSES, labelOf } from "@/lib/labels";
+import { requireRole } from "@/lib/session";
+import { OPS, allowed, editIn, viewIn } from "@/lib/permissions";
 
 export default async function ComplaintsPage({
   searchParams,
 }: {
   searchParams: Promise<{ page?: string }>;
 }) {
+  const user = await requireRole(OPS, viewIn("quality"));
+  const canEdit = allowed(user, OPS, editIn("quality"));
   const page = parsePage((await searchParams).page);
   const query = { page: String(page) };
   const [total, rows] = await Promise.all([
@@ -27,7 +31,7 @@ export default async function ComplaintsPage({
       <PageHeader
         title="Complaints & feedback loop"
         subtitle="Report → root cause → change → new sample → test → standardise."
-        actions={<LinkButton href="/quality/complaints/new">Log complaint</LinkButton>}
+        actions={canEdit ? <LinkButton href="/quality/complaints/new">Log complaint</LinkButton> : undefined}
       />
       <Card className="p-2">
         {rows.length === 0 ? (

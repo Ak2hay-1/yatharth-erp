@@ -7,6 +7,8 @@ import { ListPager, SortLink } from "@/components/list-pager";
 import { dateRange, parseListQuery } from "@/lib/filters";
 import { DEFAULT_PAGE_SIZE, pageSkip, parsePage, parseSortDir, parseSortKey } from "@/lib/list-page";
 import { formatDate, money } from "@/lib/utils";
+import { requireRole } from "@/lib/session";
+import { OPS, viewIn } from "@/lib/permissions";
 
 const SORT_KEYS = ["number", "date", "total", "createdAt"] as const;
 
@@ -15,6 +17,7 @@ export default async function InvoicesPage({
 }: {
   searchParams: Promise<{ q?: string; status?: string; from?: string; to?: string; page?: string; sort?: string; dir?: string }>;
 }) {
+  await requireRole(OPS, viewIn("sales"));
   const sp = await searchParams;
   const { q, status, from, to } = parseListQuery(sp);
   const page = parsePage(sp.page);

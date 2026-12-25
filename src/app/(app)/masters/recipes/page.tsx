@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT } from "@/lib/permissions";
+import { MANAGEMENT, allowed, editIn, viewIn } from "@/lib/permissions";
 import { Card, PageHeader, Table, Td, Th, LinkButton, Empty } from "@/components/ui";
 import { ListPager, SortLink } from "@/components/list-pager";
 import { DEFAULT_PAGE_SIZE, pageSkip, parsePage, parseSortDir, parseSortKey } from "@/lib/list-page";
@@ -15,7 +15,8 @@ export default async function RecipesPage({
 }: {
   searchParams: Promise<{ page?: string; sort?: string; dir?: string }>;
 }) {
-  await requireRole(MANAGEMENT);
+  const user = await requireRole(MANAGEMENT, viewIn("recipes"));
+  const canEdit = allowed(user, MANAGEMENT, editIn("recipes"));
   const sp = await searchParams;
   const page = parsePage(sp.page);
   const sort = parseSortKey(sp.sort, SORT_KEYS, "name");
@@ -41,7 +42,7 @@ export default async function RecipesPage({
       <PageHeader
         title="Recipes / BOM"
         subtitle="What goes into each finished batch."
-        actions={<LinkButton href="/masters/recipes/new">New recipe</LinkButton>}
+        actions={canEdit ? <LinkButton href="/masters/recipes/new">New recipe</LinkButton> : undefined}
       />
       <Card className="p-2">
         {recipes.length === 0 ? (

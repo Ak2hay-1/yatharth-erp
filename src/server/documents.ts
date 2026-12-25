@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import type { ContentLocale, DocumentCategory } from "@prisma/client";
 import { prisma, withTransaction } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { MANAGEMENT, OPS } from "@/lib/permissions";
+import { OPS, SUPER_ADMIN_ONLY, editIn } from "@/lib/permissions";
 import { requiredString } from "@/lib/utils";
 import { nextNumberTx } from "@/server/numbers";
 import { removeDocumentFile, saveDocumentFile } from "@/lib/document-storage";
+import { runDelete } from "@/server/deletion";
 
 function listPath(category: DocumentCategory) {
   return category === "SOP" ? "/quality/sops" : "/quality/documents";
@@ -28,7 +29,7 @@ function parseLocale(value: FormDataEntryValue | null): ContentLocale {
 }
 
 export async function createPlantDocument(formData: FormData) {
-  const user = await requireRole(OPS);
+  const user = await requireRole(OPS, editIn("quality"));
   const category = parseCategory(formData.get("category"));
   const file = formData.get("file");
   const hasFile = file instanceof File && file.size > 0;
@@ -76,7 +77,7 @@ export async function createPlantDocument(formData: FormData) {
 }
 
 export async function updatePlantDocument(id: string, formData: FormData) {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("quality"));
   const existing = await prisma.plantDocument.findUnique({ where: { id } });
   if (!existing) throw new Error("Document not found.");
 
@@ -128,7 +129,7 @@ export async function updatePlantDocument(id: string, formData: FormData) {
 }
 
 export async function saveSopTranslation(documentId: string, formData: FormData) {
-  await requireRole(OPS);
+  await requireRole(OPS, editIn("quality"));
   const locale = parseLocale(formData.get("locale"));
   if (locale === "en_IN") {
     // Default locale lives on PlantDocument itself
@@ -156,12 +157,10 @@ export async function saveSopTranslation(documentId: string, formData: FormData)
 }
 
 export async function deletePlantDocument(id: string) {
-  await requireRole(MANAGEMENT);
-  const existing = await prisma.plantDocument.findUnique({ where: { id } });
+  const actor = await requireRole(SUPER_ADMIN_ONLY);
+  const existing = await prisma.plantDocument.findUnique({ where: { id }, select: { category: true } });
   if (!existing) throw new Error("Document not found.");
-
-  await prisma.plantDocument.delete({ where: { id } });
-  if (existing.storageKey) await removeDocumentFile(existing.storageKey);
+  await runDelete([{ kind: "document", id }], actor);
 
   const base = listPath(existing.category);
   revalidatePath(base);

@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
-import { FINANCE } from "@/lib/permissions";
+import { FINANCE, viewIn } from "@/lib/permissions";
 import { csvResponse, exportStamp } from "@/lib/csv";
 import { addDays, endOfDayIst, formatDate, round2, startOfTodayIst } from "@/lib/utils";
 import { getMentorKpis } from "@/server/kpis";
@@ -27,7 +27,7 @@ function isKind(v: string): v is Kind {
 }
 
 export async function GET(_request: Request, context: { params: Promise<{ kind: string }> }) {
-  await requireRole(FINANCE);
+  await requireRole(FINANCE, viewIn("reports"));
   const { kind: raw } = await context.params;
   if (!isKind(raw)) {
     return new Response("Unknown report", { status: 404 });
