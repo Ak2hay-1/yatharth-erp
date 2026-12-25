@@ -86,12 +86,12 @@ export default async function ProductDetailPage({ params }: PageProps) {
           <span className="text-ink">{product.name}</span>
         </nav>
 
-        <div className="mt-5 grid items-start gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14">
-          <div className="relative -mx-[clamp(1rem,4vw,2rem)] aspect-square overflow-hidden bg-crumb-pale sm:mx-0 sm:rounded-[1.75rem] lg:sticky lg:top-24">
+        <div className="mt-5 grid items-start gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-14 lg:gap-y-10">
+          <div className="relative -mx-[clamp(1rem,4vw,2rem)] aspect-square overflow-hidden bg-crumb-pale sm:mx-0 sm:rounded-[1.75rem]">
             <Image src={size.image} alt={`${product.name}, cooked and in the packet`} fill className="object-cover" sizes="(max-width: 1024px) 100vw, 50vw" priority />
           </div>
 
-          <div>
+          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
             <VegMark veg={veg} className="text-base" />
             <h1 className="title mt-2 lg:text-[3.25rem]">{product.name}</h1>
             <p className="lede mt-4">{summary}</p>
@@ -147,13 +147,6 @@ export default async function ProductDetailPage({ params }: PageProps) {
               ]}
             />
 
-            <h2 className="mt-10 text-2xl font-extrabold">Storing and cooking</h2>
-            <ul className="mt-3 list-disc space-y-1.5 pl-5 marker:text-brand">
-              {FROZEN_HANDLING.map((note) => (
-                <li key={note}>{note}</li>
-              ))}
-            </ul>
-
             <h2 className="mt-8 text-2xl font-extrabold">Ordering and supply</h2>
             <p className="mt-3">
               Each packet of {product.name} holds {product.packSize || `${product.unitsPerPkt} pieces`}. It is sold by the
@@ -169,6 +162,17 @@ export default async function ProductDetailPage({ params }: PageProps) {
               </Link>
               .
             </p>
+          </div>
+
+          <div>
+            <h2 className="text-2xl font-extrabold">Storing and cooking</h2>
+            <ol className="mt-4 grid gap-4">
+              {FROZEN_HANDLING.map((note) => (
+                <li key={note} className="border-t-4 border-ink pt-3 text-lg">
+                  {note}
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       </div>

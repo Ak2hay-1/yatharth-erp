@@ -34,7 +34,9 @@ export function SiteHeader({ phone }: { phone: string }) {
     <>
       <div className="seal on-dark no-print text-white">
         <div className="wrap flex min-h-10 items-center justify-between gap-6 py-1.5 text-[0.9375rem] font-medium">
-          <p>Made in Chinchwad, Pune. Dispatched frozen across Maharashtra.</p>
+          <p>
+            Made in Chinchwad, Pune.<span className="hidden sm:inline"> Dispatched frozen across Maharashtra.</span>
+          </p>
           <p className="hidden shrink-0 gap-6 md:flex">
             <span>{BUSINESS_HOURS}</span>
             <a href={`tel:${phone}`} className="data font-bold hover:text-crumb">
@@ -83,8 +85,9 @@ export function SiteFooter({ phone, email }: { phone?: string; email?: string })
   const link = "inline-block py-1 font-medium text-white/85 transition hover:text-crumb";
 
   return (
-    <footer className="sawtooth seal on-dark mt-auto text-white [--tooth:var(--color-leaf-deep)]">
-      <div className="wrap grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.4fr]">
+    <footer className="sawtooth on-dark mt-auto bg-leaf-deep text-white [--tooth:var(--color-leaf-deep)]">
+      <div className="seal h-7" aria-hidden />
+      <div className="wrap grid gap-10 pb-14 pt-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.4fr]">
         <div>
           <div className="inline-block rounded-2xl bg-white px-5 py-4">
             <Image src="/logo.png" alt="Yathartha Foods & Beverages" width={520} height={193} className="h-14 w-auto" />
