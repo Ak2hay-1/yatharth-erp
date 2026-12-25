@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../api/session.dart';
 import '../brand.dart';
+import '../modules/common.dart';
 import '../modules/general.dart';
 import '../modules/inventory.dart';
 import '../modules/masters.dart';
@@ -14,71 +16,91 @@ import '../widgets/common.dart';
 import '../widgets/ui.dart';
 import 'stock_screen.dart';
 
-enum Access { all, ops, finance, management, superAdmin }
+typedef MenuRule = bool Function(ErpUser u);
 
-class _Entry {
-  const _Entry(this.label, this.icon, this.screen, {this.access = Access.ops});
+class MenuEntry {
+  const MenuEntry(this.label, this.icon, this.screen, this.rule);
   final String label;
   final IconData icon;
   final Widget Function() screen;
-  final Access access;
+
+  /// Same rule as the web menu (src/components/nav-items.ts): roles, or a section for limited staff.
+  final MenuRule rule;
 }
 
-/// Every section of the web ERP, grouped like the web sidebar and filtered by role.
-final List<(String, List<_Entry>)> erpSections = [
+bool _view(ErpUser u, List<String> roles, String area) => u.allowed(roles, view: [area]);
+bool _edit(ErpUser u, List<String> roles, String area) => u.allowed(roles, edit: [area]);
+
+/// Every section of the web ERP, grouped like the web sidebar and filtered by each person's access.
+final List<(String, List<MenuEntry>)> erpSections = [
   ('Manufacturing', [
-    _Entry('Brands', Icons.factory_outlined, () => const BrandsList(division: 'MANUFACTURING')),
-    _Entry('Work orders', Icons.assignment_outlined, () => const WorkOrdersList()),
-    _Entry('Production batches', Icons.layers_outlined, () => const ProductionBatchesList()),
-    _Entry('Recipes', Icons.menu_book_outlined, () => const RecipesList(), access: Access.management),
+    MenuEntry('Brands', Icons.factory_outlined, () => const BrandsList(division: 'MANUFACTURING'), (u) => _view(u, kOps, 'reports')),
+    MenuEntry('Work orders', Icons.assignment_outlined, () => const WorkOrdersList(), (u) => _view(u, kOps, 'production')),
+    MenuEntry('Production batches', Icons.layers_outlined, () => const ProductionBatchesList(), (u) => _view(u, kOps, 'production')),
+    MenuEntry('Recipes', Icons.menu_book_outlined, () => const RecipesList(), (u) => _view(u, kManagement, 'recipes')),
   ]),
   ('Distribution', [
-    _Entry('Brands', Icons.handshake_outlined, () => const BrandsList(division: 'DISTRIBUTION')),
+    MenuEntry('Brands', Icons.handshake_outlined, () => const BrandsList(division: 'DISTRIBUTION'), (u) => _view(u, kOps, 'reports')),
   ]),
   ('Sales', [
-    _Entry('Sales orders', Icons.shopping_cart_outlined, () => const SalesOrdersList()),
-    _Entry('Samples & trials', Icons.science_outlined, () => const SalesOrdersList(samples: true)),
-    _Entry('Counter sale', Icons.storefront_outlined, () => const CounterSaleForm()),
-    _Entry('Invoices', Icons.receipt_long_outlined, () => const InvoicesList()),
+    MenuEntry('Sales orders', Icons.shopping_cart_outlined, () => const SalesOrdersList(), (u) => _view(u, kOps, 'sales')),
+    MenuEntry('Samples & trials', Icons.science_outlined, () => const SalesOrdersList(samples: true), (u) => _view(u, kOps, 'sales')),
+    MenuEntry('Counter sale', Icons.storefront_outlined, () => const CounterSaleForm(), (u) => _edit(u, kOps, 'sales')),
+    MenuEntry('Invoices', Icons.receipt_long_outlined, () => const InvoicesList(), (u) => _view(u, kOps, 'sales')),
   ]),
   ('Purchase', [
-    _Entry('Purchase orders', Icons.local_shipping_outlined, () => const PurchaseOrdersList()),
-    _Entry('Goods receipt', Icons.move_to_inbox_outlined, () => const GrnList()),
-    _Entry('Supplier bills', Icons.request_quote_outlined, () => const SupplierBillsList(), access: Access.finance),
+    MenuEntry('Purchase orders', Icons.local_shipping_outlined, () => const PurchaseOrdersList(), (u) => _view(u, kOps, 'purchase')),
+    MenuEntry('Goods receipt', Icons.move_to_inbox_outlined, () => const GrnList(), (u) => _view(u, kOps, 'purchase')),
+    MenuEntry('Supplier bills', Icons.request_quote_outlined, () => const SupplierBillsList(), (u) => _view(u, kFinance, 'money')),
   ]),
   ('Inventory', [
-    _Entry('Stock', Icons.inventory_2_outlined, () => const StockScreen()),
-    _Entry('Batches', Icons.view_list_outlined, () => const BatchesList()),
-    _Entry('Movements', Icons.swap_horiz, () => const StockMovesList()),
-    _Entry('Adjust stock', Icons.tune, () => const AdjustStockScreen()),
+    MenuEntry('Stock', Icons.inventory_2_outlined, () => const StockScreen(), (u) => _view(u, kOps, 'inventory')),
+    MenuEntry('Batches', Icons.view_list_outlined, () => const BatchesList(), (u) => _view(u, kOps, 'inventory')),
+    MenuEntry('Movements', Icons.swap_horiz, () => const StockMovesList(), (u) => _view(u, kOps, 'inventory')),
+    MenuEntry('Adjust stock', Icons.tune, () => const AdjustStockScreen(), (u) => _edit(u, kOps, 'inventory')),
   ]),
   ('Money', [
-    _Entry('Payments', Icons.payments_outlined, () => const PaymentsList(), access: Access.finance),
-    _Entry('Reports', Icons.bar_chart, () => const ReportsScreen(), access: Access.finance),
+    MenuEntry('Payments', Icons.payments_outlined, () => const PaymentsList(), (u) => _view(u, kFinance, 'money')),
+    MenuEntry('Reports', Icons.bar_chart, () => const ReportsScreen(), (u) => _view(u, kFinance, 'reports')),
   ]),
   ('Quality', [
-    _Entry('Complaints', Icons.report_problem_outlined, () => const ComplaintsList()),
-    _Entry('SOPs', Icons.rule_folder_outlined, () => const DocumentsList(sops: true)),
-    _Entry('Documents', Icons.folder_open_outlined, () => const DocumentsList(sops: false)),
-    _Entry('Monthly focus', Icons.flag_outlined, () => const MonthlyReviewForm()),
+    MenuEntry('Complaints', Icons.report_problem_outlined, () => const ComplaintsList(), (u) => _view(u, kOps, 'quality')),
+    MenuEntry('SOPs', Icons.rule_folder_outlined, () => const DocumentsList(sops: true), (u) => _view(u, kOps, 'quality')),
+    MenuEntry('Documents', Icons.folder_open_outlined, () => const DocumentsList(sops: false), (u) => _view(u, kOps, 'quality')),
+    // Saved by an action open to Staff and above only.
+    MenuEntry('Monthly focus', Icons.flag_outlined, () => const MonthlyReviewForm(), (u) => u.allowed(kOps)),
   ]),
   ('Masters', [
-    _Entry('Items', Icons.category_outlined, () => const ItemsList(), access: Access.all),
-    _Entry('Parties', Icons.groups_outlined, () => const PartiesList(), access: Access.all),
-    _Entry('Website catalog', Icons.language, () => const WebsiteCatalogList(), access: Access.management),
+    MenuEntry('Items', Icons.category_outlined, () => const ItemsList(), (u) => _view(u, kAllRoles, 'masters')),
+    MenuEntry('Parties', Icons.groups_outlined, () => const PartiesList(), (u) => _view(u, kAllRoles, 'masters')),
+    // The app reads the catalog through the item list, so limited staff also need Items & parties.
+    MenuEntry('Website catalog', Icons.language, () => const WebsiteCatalogList(),
+        (u) => _view(u, kManagement, 'catalog') && (!u.isLimited || u.canView('masters'))),
   ]),
   ('Setup', [
-    _Entry('Company settings', Icons.business_outlined, () => const CompanySettingsScreen(), access: Access.superAdmin),
-    _Entry('Costing markups', Icons.percent, () => const CostingDefaultsScreen(), access: Access.superAdmin),
-    _Entry('Users', Icons.manage_accounts_outlined, () => const UsersList(), access: Access.superAdmin),
+    MenuEntry('Company settings', Icons.business_outlined, () => const CompanySettingsScreen(), (u) => u.isSuperAdmin),
+    MenuEntry('Costing markups', Icons.percent, () => const CostingDefaultsScreen(), (u) => u.isSuperAdmin),
+    MenuEntry('Users', Icons.manage_accounts_outlined, () => const UsersList(), (u) => u.isSuperAdmin),
   ]),
 ];
 
-bool _allowed(Access a, String role) => switch (a) {
-      Access.all || Access.ops => true,
-      Access.finance || Access.management => role == 'SUPER_ADMIN' || role == 'ADMIN',
-      Access.superAdmin => role == 'SUPER_ADMIN',
-    };
+/// One menu entry as a tile that opens its screen.
+Widget menuTile(BuildContext context, MenuEntry e, {required String group}) {
+  final colors = _groupColors[group] ?? (Brand.orange, Brand.orangeTint);
+  return ActionTile(
+    label: e.label,
+    icon: e.icon,
+    color: colors.$1,
+    tint: colors.$2,
+    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => e.screen())),
+  );
+}
+
+/// Menu groups this person can open, each with its entries.
+List<(String, List<MenuEntry>)> sectionsFor(ErpUser u) => [
+      for (final (group, entries) in erpSections)
+        if (entries.any((e) => e.rule(u))) (group, entries.where((e) => e.rule(u)).toList()),
+    ];
 
 const _groupColors = <String, (Color, Color)>{
   'Manufacturing': (Brand.graphite, Brand.line),
@@ -99,18 +121,21 @@ class MoreScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
     final user = session.user;
-    final role = user?.role ?? 'STAFF';
+    final groups = sectionsFor(me(context));
     void open(Widget Function() screen) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen()));
     final initial = (user?.name ?? '').trim().isEmpty ? '?' : user!.name.trim()[0].toUpperCase();
     return Scaffold(
       appBar: AppBar(
         title: const Text('Menu'),
         actions: [
+          if (canView(context, 'sales') || canView(context, 'masters'))
           IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: () => open(() => const SearchScreen())),
           const SizedBox(width: 4),
         ],
       ),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
+      body: RefreshIndicator(
+        onRefresh: session.refreshAccess,
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
         Card(
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -136,20 +161,18 @@ class MoreScreen extends StatelessWidget {
             ]),
           ),
         ),
-        for (final (group, entries) in erpSections)
-          if (entries.any((e) => _allowed(e.access, role))) ...[
-            SectionTitle(group),
-            ActionGrid([
-              for (final e in entries.where((e) => _allowed(e.access, role)))
-                ActionTile(
-                  label: e.label,
-                  icon: e.icon,
-                  color: (_groupColors[group] ?? (Brand.orange, Brand.orangeTint)).$1,
-                  tint: (_groupColors[group] ?? (Brand.orange, Brand.orangeTint)).$2,
-                  onTap: () => open(e.screen),
-                ),
-            ]),
-          ],
+        if (groups.isEmpty)
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(20),
+              child: Text('No sections are open to you yet. Ask your Super Admin to open the ones you need.',
+                  textAlign: TextAlign.center, style: TextStyle(color: Brand.graphiteSoft)),
+            ),
+          ),
+        for (final (group, entries) in groups) ...[
+          SectionTitle(group),
+          ActionGrid([for (final e in entries) menuTile(context, e, group: group)]),
+        ],
         const SectionTitle('App'),
         Card(
           clipBehavior: Clip.antiAlias,
@@ -193,6 +216,7 @@ class MoreScreen extends StatelessWidget {
         const SizedBox(height: 12),
         const Center(child: Text('Yatharth ERP · Android', style: TextStyle(color: Brand.graphiteSoft, fontSize: 12))),
       ]),
+      ),
     );
   }
 }

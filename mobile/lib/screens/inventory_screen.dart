@@ -97,6 +97,20 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
   @override
   Widget build(BuildContext context) {
     String n(int? v) => v == null ? '…' : '$v';
+    final chips = [
+      if (canEdit(context, 'inventory')) ...[
+        _chip(Icons.tune, 'Adjust stock', () => _open(const AdjustStockScreen())),
+        _chip(Icons.delete_outline, 'Record waste', () => _open(const AdjustStockScreen(waste: true))),
+      ],
+      if (canEdit(context, 'purchase'))
+        _chip(Icons.move_to_inbox_outlined, 'Receive goods', () => push(context, const GrnList()))
+      else if (canView(context, 'purchase'))
+        _chip(Icons.move_to_inbox_outlined, 'Goods receipts', () => push(context, const GrnList())),
+      if (canView(context, 'purchase'))
+        _chip(Icons.local_shipping_outlined, 'Purchase orders', () => push(context, const PurchaseOrdersList())),
+      if (canView(context, 'production'))
+        _chip(Icons.factory_outlined, 'Production', () => push(context, const WorkOrdersList())),
+    ];
     return Scaffold(
       appBar: AppBar(
         title: const Text('Inventory'),
@@ -154,16 +168,8 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
                   ),
                 ]),
                 const SizedBox(height: 12),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(children: [
-                    _chip(Icons.tune, 'Adjust stock', () => _open(const AdjustStockScreen())),
-                    _chip(Icons.delete_outline, 'Record waste', () => _open(const AdjustStockScreen(waste: true))),
-                    _chip(Icons.move_to_inbox_outlined, 'Receive goods', () => push(context, const GrnList())),
-                    _chip(Icons.local_shipping_outlined, 'Purchase orders', () => push(context, const PurchaseOrdersList())),
-                    _chip(Icons.factory_outlined, 'Production', () => push(context, const WorkOrdersList())),
-                  ]),
-                ),
+                if (chips.isNotEmpty)
+                  SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: chips)),
               ]),
             ),
           ),

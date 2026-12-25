@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api/api_client.dart';
+import '../api/session.dart';
 import '../brand.dart';
 import '../kit/actions.dart';
 import '../kit/detail.dart';
@@ -44,8 +45,8 @@ class ItemsList extends StatelessWidget {
       ],
       searchHint: 'Name or SKU',
       empty: 'No items match',
-      newLabel: isFinance(context) ? 'New item' : null,
-      openNew: isFinance(context) ? (context) => openForm(context, const ItemForm()) : null,
+      newLabel: canEdit(context, 'masters') ? 'New item' : null,
+      openNew: canEdit(context, 'masters') ? (context) => openForm(context, const ItemForm()) : null,
       openDetail: (r) => ItemDetail(id: r.str('id')),
       tile: (context, i) => RowTile(
         title: i.str('name'),
@@ -114,7 +115,8 @@ class ItemDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final manage = isFinance(context);
+    final manage = canEdit(context, 'masters');
+    final catalog = canEdit(context, 'catalog');
     return RecordScreen(
       title: 'Item',
       resource: 'items',
@@ -140,7 +142,7 @@ class ItemDetail extends StatelessWidget {
             ('Pack', [if (i.str('packType') != 'NONE') f.titleCase(i.str('packType')), i.str('packSize')].where((s) => s.isNotEmpty).join(' · ')),
             ('Recipe', i.obj('recipeOutput').str('name')),
           ]),
-          if (manage)
+          if (isFinance(context) || canView(context, 'catalog'))
             InfoCard(title: 'Costing and channel rates', rows: [
               ('Mfg cost', i.numv('mfgCost') > 0 ? f.rupees(i.numv('mfgCost'), paise: true) : ''),
               ('USP', i.numv('usp') > 0 ? f.rupees(i.numv('usp'), paise: true) : ''),
@@ -162,12 +164,12 @@ class ItemDetail extends StatelessWidget {
                 final res = await openForm(context, ItemForm(existing: i));
                 if (res != null) reload();
               }),
-            if (manage)
+            if (catalog)
               secondaryButton('Costing', Icons.currency_rupee, () async {
                 final res = await openForm(context, CostingForm(item: i));
                 if (res != null) reload();
               }),
-            if (manage && (i.str('type') == 'FINISHED' || i.str('type') == 'TRADED'))
+            if (catalog && (i.str('type') == 'FINISHED' || i.str('type') == 'TRADED'))
               secondaryButton('Label', Icons.label_outline, () async {
                 final res = await openForm(context, LabelForm(item: i));
                 if (res != null) reload();
@@ -289,8 +291,8 @@ class PartiesList extends StatelessWidget {
       ],
       searchHint: 'Name, phone, city or GSTIN',
       empty: 'No parties match',
-      newLabel: isFinance(context) ? 'New party' : null,
-      openNew: isFinance(context) ? (context) => openForm(context, const PartyForm()) : null,
+      newLabel: canEdit(context, 'masters') ? 'New party' : null,
+      openNew: canEdit(context, 'masters') ? (context) => openForm(context, const PartyForm()) : null,
       openDetail: (r) => PartyDetail(id: r.str('id')),
       tile: (context, p) => RowTile(
         title: p.str('name'),
@@ -360,7 +362,9 @@ class PartyDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final manage = isFinance(context);
+    final manage = canEdit(context, 'masters');
+    final sales = canView(context, 'sales');
+    final salesEdit = canEdit(context, 'sales');
     return RecordScreen(
       title: 'Party',
       resource: 'parties',
@@ -396,7 +400,7 @@ class PartyDetail extends StatelessWidget {
                   title: Text(i.str('number')),
                   subtitle: Text(f.date(i.strOrNull('date'))),
                   trailing: Text(f.rupees(i.numv('total'))),
-                  onTap: () => push(context, InvoiceDetail(id: i.str('id'))),
+                  onTap: sales ? () => push(context, InvoiceDetail(id: i.str('id'))) : null,
                 ),
             ]),
           if (customer)
@@ -407,17 +411,17 @@ class PartyDetail extends StatelessWidget {
                   title: Text(o.str('number')),
                   subtitle: Text('${f.titleCase(o.str('kind'))} · ${f.date(o.strOrNull('date'))}'),
                   trailing: StatusPill(o.str('status')),
-                  onTap: () => push(context, SalesOrderDetail(id: o.str('id'))),
+                  onTap: sales ? () => push(context, SalesOrderDetail(id: o.str('id'))) : null,
                 ),
             ]),
           ActionButtons([
-            if (customer)
+            if (customer && salesEdit)
               primaryButton('New order', Icons.add_shopping_cart, () async {
                 final res = await openForm(context, SalesOrderForm(existing: null, kind: 'COMMERCIAL'));
                 if (res is Json && context.mounted) await push(context, SalesOrderDetail(id: res.str('id')));
                 reload();
               }),
-            if (customer)
+            if (customer && salesEdit)
               secondaryButton('Repeat last order', Icons.replay, () async {
                 final res = await runErpAction(context, 'repeatLastOrder',
                     id: id, confirmTitle: 'Repeat the last order for ${p.str('name')}?');
@@ -519,7 +523,7 @@ class WebsiteCatalogList extends StatelessWidget {
       searchHint: 'Name or SKU',
       empty: 'No products',
       newLabel: 'New product',
-      openNew: (context) => openForm(context, const WebsiteProductForm()),
+      openNew: !canEdit(context, 'catalog') ? null : (context) => openForm(context, const WebsiteProductForm()),
       openDetail: (r) => _CatalogLoader(id: r.str('id')),
       tile: (context, i) => RowTile(title: i.str('name'), subtitle: i.str('sku'), trailing: f.rupees(i.numv('sellingPrice'), paise: true)),
     );
@@ -691,13 +695,23 @@ class UsersList extends StatelessWidget {
           child: Text(u.str('name').isEmpty ? '?' : u.str('name')[0].toUpperCase(), style: const TextStyle(color: Colors.white)),
         ),
         title: u.str('name'),
-        subtitle: '${u.str('email')} · ${f.titleCase(u.str('role'))}${u.boolv('active') ? '' : ' · inactive'}',
+        subtitle: '${u.str('email')} · ${_roleLabel(u.str('role'))}${u.boolv('active') ? '' : ' · inactive'}',
       ),
     );
   }
 }
 
-/// Create a staff account, or change a user's name, role, active flag or password.
+String _roleLabel(String role) => roles.firstWhere((r) => r.$1 == role, orElse: () => (role, f.titleCase(role))).$2;
+
+const _accessLevels = [('none', 'No access'), ('view', 'View'), ('edit', 'Add & edit')];
+
+String _level(Json? user, String area) {
+  final access = user?['access'];
+  final v = access is Map ? access[area] : null;
+  return v == 'view' || v == 'edit' ? v as String : 'none';
+}
+
+/// Create a staff account, or change a user's name, role, sections, active flag or password.
 class UserForm extends StatelessWidget {
   const UserForm({super.key, this.existing});
   final Json? existing;
@@ -711,11 +725,25 @@ class UserForm extends StatelessWidget {
       fields: [
         TextSpec('name', 'Name', initial: e?.str('name') ?? '', required: true),
         if (e == null) const TextSpec('email', 'Email', kind: TextKind.email, required: true),
-        SelectSpec('role', 'Role', options: roles, initial: e?.str('role') ?? 'STAFF'),
+        SelectSpec('role', 'Role', options: roles, initial: e?.str('role') ?? 'STAFF',
+            help: 'Limited staff see only the sections you open for them below.'),
+        // Same fields as the web's Staff & users page: access.<section> = none, view or edit.
+        for (final (key, label, hint) in kAreas)
+          SelectSpec(
+            'access.$key',
+            label,
+            help: hint,
+            showWhen: const ('role', 'LIMITED'),
+            options: key == 'reports' ? const [('none', 'No access'), ('view', 'View')] : _accessLevels,
+            initial: _level(e, key),
+          ),
         if (e != null) CheckSpec('active', 'Active', initial: e.boolv('active'), asString: true),
         TextSpec('password', e == null ? 'Password' : 'New password (leave empty to keep)', kind: TextKind.password, required: e == null),
       ],
       onSubmit: (v) async {
+        if (v['role'] == 'LIMITED' && kAreas.every((a) => v['access.${a.$1}'] == 'none')) {
+          throw ApiException('Choose at least one section this person can open.');
+        }
         final api = SessionScope.api(context);
         if (e == null) return api.post('/actions/createUser', {'fields': v});
         await api.post('/actions/updateUser', {'id': e.str('id'), 'fields': v});

@@ -33,7 +33,7 @@ class SalesOrdersList extends StatelessWidget {
       searchHint: 'Order number or customer',
       empty: 'No sales orders match',
       newLabel: samples ? 'New sample' : 'New order',
-      openNew: (context) async {
+      openNew: !canEdit(context, 'sales') ? null : (context) async {
         final res = await openForm(context, SalesOrderForm(kind: samples ? 'SAMPLE' : 'COMMERCIAL'));
         if (res is Json && context.mounted) await push(context, SalesOrderDetail(id: res.str('id')));
         return res;
@@ -101,6 +101,7 @@ class SalesOrderDetail extends StatelessWidget {
         final status = o.str('status');
         final lines = o.list('lines');
         final sampleOrTrial = o.str('kind') != 'COMMERCIAL';
+        final edit = canEdit(context, 'sales');
         Future<void> act(String name, {String? title, String? text, bool danger = false, String? done}) async {
           final res = await runErpAction(context, name,
               id: id, confirmTitle: title, confirmText: text, danger: danger, done: done);
@@ -163,28 +164,28 @@ class SalesOrderDetail extends StatelessWidget {
               ),
           ]),
           ActionButtons([
-            if (status == 'DRAFT')
+            if (edit && status == 'DRAFT')
               primaryButton('Confirm order', Icons.check, () => act('confirmSalesOrder',
                   title: 'Confirm ${o.str('number')}?',
                   text: 'The ERP checks stock (earliest expiry first) and, for commercial orders, the credit limit.',
                   done: 'Order confirmed')),
-            if (status == 'CONFIRMED' && o.list('invoices').where((i) => i.str('status') != 'CANCELLED').isEmpty)
+            if (edit && status == 'CONFIRMED' && o.list('invoices').where((i) => i.str('status') != 'CANCELLED').isEmpty)
               primaryButton('Make invoice', Icons.receipt_long, () => act('createInvoiceFromOrder',
                   title: 'Make an invoice for ${o.str('number')}?', text: 'A draft invoice is created from this order.')),
-            if (status == 'DRAFT')
+            if (edit && status == 'DRAFT')
               secondaryButton('Edit', Icons.edit_outlined, () async {
                 final res = await openForm(context, SalesOrderForm(existing: o));
                 if (res != null) reload();
               }),
-            if (sampleOrTrial)
+            if (edit && sampleOrTrial)
               secondaryButton('Trial feedback', Icons.rate_review_outlined, () async {
                 final res = await openForm(context, _FeedbackForm(order: o));
                 if (res != null) reload();
               }),
-            if (o.str('kind') == 'COMMERCIAL')
+            if (edit && o.str('kind') == 'COMMERCIAL')
               secondaryButton('Repeat order', Icons.replay, () => act('repeatLastOrder',
                   title: 'Repeat the last order for ${c.str('name')}?', text: 'A new draft order is made from their last commercial order.')),
-            if (status == 'DRAFT' || status == 'CONFIRMED')
+            if (canCancel(context) && (status == 'DRAFT' || status == 'CONFIRMED'))
               secondaryButton('Cancel order', Icons.block, () => act('cancelSalesOrder',
                   title: 'Cancel ${o.str('number')}?', danger: true, done: 'Order cancelled'), danger: true),
           ]),
@@ -254,7 +255,7 @@ class InvoicesList extends StatelessWidget {
       ],
       empty: 'No invoices match',
       newLabel: 'Counter sale',
-      openNew: (context) async {
+      openNew: !canEdit(context, 'sales') ? null : (context) async {
         final res = await openForm(context, const CounterSaleForm());
         if (res is Json && context.mounted) await push(context, InvoiceDetail(id: res.str('id')));
         return res;
@@ -338,7 +339,7 @@ class InvoiceDetail extends StatelessWidget {
           for (final ch in i.list('challans'))
             ListCard(
               title: 'Dispatch ${ch.str('number')}',
-              trailing: status == 'CONFIRMED'
+              trailing: status == 'CONFIRMED' && canEdit(context, 'sales')
                   ? TextButton(
                       onPressed: () async {
                         final res = await openForm(context, _DispatchForm(challan: ch));
@@ -367,19 +368,20 @@ class InvoiceDetail extends StatelessWidget {
           ]),
           InfoCard(title: 'Notes', rows: [('Notes', i.str('notes'))]),
           ActionButtons([
-            if (status == 'DRAFT')
+            if (canEdit(context, 'sales') && status == 'DRAFT')
               primaryButton('Confirm invoice', Icons.check, () => act('confirmInvoice',
                   title: 'Confirm ${i.str('number')}?',
                   text: 'This takes the stock out (earliest expiry first), checks the credit limit and makes the delivery challan.',
                   done: 'Invoice confirmed')),
-            if (status == 'DRAFT')
+            if (canEdit(context, 'sales') && status == 'DRAFT')
               secondaryButton('Edit', Icons.edit_outlined, () async {
                 final res = await openForm(context, _InvoiceEditForm(invoice: i));
                 if (res != null) reload();
               }),
-            secondaryButton('Repeat as order', Icons.replay, () => act('repeatFromInvoice',
+            if (canEdit(context, 'sales'))
+              secondaryButton('Repeat as order', Icons.replay, () => act('repeatFromInvoice',
                 title: 'Make a new order from ${i.str('number')}?', text: 'A new draft sales order is made with the same items.')),
-            if (status == 'DRAFT' || status == 'CONFIRMED')
+            if (canCancel(context) && (status == 'DRAFT' || status == 'CONFIRMED'))
               secondaryButton('Cancel invoice', Icons.block, () => act('cancelInvoice',
                   title: 'Cancel ${i.str('number')}?',
                   text: status == 'CONFIRMED' ? 'The stock goes back to its lots.' : null,

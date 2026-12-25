@@ -37,10 +37,21 @@ String _d(int daysFromNow) => DateTime.now().toUtc().add(Duration(days: daysFrom
 
 final _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+/// The signed-in account for the next shot; null is the Super Admin.
+Object? _account;
+
+/// Limited staff who take orders and complaints and may look at stock.
+final _limited = {
+  'user': {'id': 'u2', 'name': 'Ravi Shinde', 'email': 'ravi@yatharthafoods.in', 'role': 'LIMITED', 'roleLabel': 'Limited staff'},
+  'can': {'cancel': false, 'delete': false},
+  'sections': {'sales': 'edit', 'inventory': 'view', 'quality': 'edit'},
+};
+
 Object _route(String path, Map<String, String> q) {
   switch (path) {
     case '/me':
-      return {'user': {'id': 'u1', 'name': 'Akshay Patil', 'email': 'owner@yatharthafoods.in', 'role': 'SUPER_ADMIN', 'roleLabel': 'Super Admin'}};
+      return _account ??
+          {'user': {'id': 'u1', 'name': 'Akshay Patil', 'email': 'owner@yatharthafoods.in', 'role': 'SUPER_ADMIN', 'roleLabel': 'Super Admin'}};
     case '/dashboard':
       return {
         'todaySales': 48250,
@@ -140,4 +151,10 @@ void main() {
   testWidgets('sales', (t) => _shot(t, '3-sales', before: () async => t.tap(find.text('Sales'))));
   testWidgets('inventory', (t) => _shot(t, '4-inventory', before: () async => t.tap(find.text('Inventory').last)));
   testWidgets('menu', (t) => _shot(t, '5-menu', height: 1500, before: () async => t.tap(find.text('Menu'))));
+  group('limited staff', () {
+    setUp(() => _account = _limited);
+    tearDown(() => _account = null);
+    testWidgets('home', (t) => _shot(t, '6-limited-home', height: 1500));
+    testWidgets('menu', (t) => _shot(t, '7-limited-menu', before: () async => t.tap(find.text('Menu'))));
+  });
 }

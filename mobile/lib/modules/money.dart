@@ -10,6 +10,7 @@ import '../kit/meta.dart';
 import '../kit/resource_list.dart';
 import '../util/format.dart' as f;
 import '../widgets/common.dart';
+import 'common.dart';
 
 class PaymentsList extends StatelessWidget {
   const PaymentsList({super.key});
@@ -23,7 +24,7 @@ class PaymentsList extends StatelessWidget {
       searchHint: 'Payment number, party or reference',
       empty: 'No payments match',
       newLabel: 'Record payment',
-      openNew: (context) => openForm(context, const PaymentForm()),
+      openNew: !canEdit(context, 'money') ? null : (context) => openForm(context, const PaymentForm()),
       openDetail: (r) => PaymentDetail(id: r.str('id')),
       tile: (context, p) => RowTile(
         leading: Icon(p.str('direction') == 'IN' ? Icons.south_west : Icons.north_east,
@@ -65,11 +66,12 @@ class PaymentDetail extends StatelessWidget {
             ),
         ]),
         ActionButtons([
-          secondaryButton('Void payment', Icons.block, () async {
+          if (canDelete(context))
+            secondaryButton('Void payment', Icons.block, () async {
             final res = await runErpAction(context, 'voidPayment',
                 id: id,
                 confirmTitle: 'Void ${p.str('number')}?',
-                confirmText: 'The amounts go back as due on the invoices or bills.',
+                confirmText: 'The payment is deleted and the amounts go back as due on the invoices or bills. $kDeleteNote',
                 danger: true,
                 done: 'Payment voided');
             if (res != null && context.mounted) Navigator.of(context).pop();

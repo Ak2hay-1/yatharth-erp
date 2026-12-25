@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api/api_client.dart';
+import '../api/session.dart';
 import '../native_channel.dart';
 import '../util/format.dart' as f;
 import '../widgets/common.dart';
@@ -54,6 +55,25 @@ double linesTotal(List<Json> lines) => lines.fold(0, (s, l) => s + l.numv('qty')
 Future<void> push(BuildContext context, Widget screen) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
 
-/// True when the signed-in user may use finance sections (Admin, Super Admin).
-bool isFinance(BuildContext context) => SessionScope.of(context).user?.isFinance ?? false;
-bool isSuperAdmin(BuildContext context) => SessionScope.of(context).user?.role == 'SUPER_ADMIN';
+/// The signed-in user, or a limited account with no sections while nobody is signed in.
+ErpUser me(BuildContext context) =>
+    SessionScope.of(context).user ?? ErpUser(id: '', name: '', email: '', role: 'LIMITED', roleLabel: '');
+
+/// May open this section ("sales", "inventory", …), as the ERP's GET /me says.
+bool canView(BuildContext context, String area) => me(context).canView(area);
+
+/// May add and change records in this section.
+bool canEdit(BuildContext context, String area) => me(context).canEdit(area);
+
+/// May cancel or reverse documents (not limited staff).
+bool canCancel(BuildContext context) => me(context).canCancel;
+
+/// May delete or void records (Super Admin only).
+bool canDelete(BuildContext context) => me(context).canDelete;
+
+bool isFinance(BuildContext context) => me(context).isFinance;
+bool isSuperAdmin(BuildContext context) => me(context).isSuperAdmin;
+
+/// Shown before a delete: the ERP keeps a copy and refuses when other records still need this one.
+const kDeleteNote = 'A copy is kept in the delete log. If other records still use this one, the ERP '
+    'says what stands in the way; the web ERP\'s delete page lists everything that would change.';

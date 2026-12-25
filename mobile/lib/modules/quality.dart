@@ -35,7 +35,7 @@ class ComplaintsList extends StatelessWidget {
       searchHint: 'Number, customer or description',
       empty: 'No complaints match',
       newLabel: 'New complaint',
-      openNew: (context) async {
+      openNew: !canEdit(context, 'quality') ? null : (context) async {
         final res = await openForm(context, const ComplaintForm());
         if (res is Json && context.mounted) await push(context, ComplaintDetail(id: res.str('id')));
         return res;
@@ -143,7 +143,8 @@ class ComplaintDetail extends StatelessWidget {
                 title: Text(a.str('fileName')),
                 subtitle: Text(f.date(a.strOrNull('createdAt'))),
                 onTap: () => downloadAndShare(context, 'complaint-attachment', a.str('id')),
-                trailing: IconButton(
+                trailing: !canDelete(context) ? null : IconButton(
+                  tooltip: 'Delete',
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () async {
                     final res = await runErpAction(context, 'deleteComplaintAttachment',
@@ -154,12 +155,14 @@ class ComplaintDetail extends StatelessWidget {
               ),
           ]),
           ActionButtons([
-            primaryButton('Update', Icons.edit_outlined, () async {
-              final res = await openForm(context, _ComplaintUpdateForm(complaint: c));
-              if (res != null) reload();
-            }),
-            secondaryButton('Take photo', Icons.photo_camera_outlined, () => addPhotos(true)),
-            secondaryButton('Add files', Icons.attach_file, () => addPhotos(false)),
+            if (canEdit(context, 'quality')) ...[
+              primaryButton('Update', Icons.edit_outlined, () async {
+                final res = await openForm(context, _ComplaintUpdateForm(complaint: c));
+                if (res != null) reload();
+              }),
+              secondaryButton('Take photo', Icons.photo_camera_outlined, () => addPhotos(true)),
+              secondaryButton('Add files', Icons.attach_file, () => addPhotos(false)),
+            ],
             secondaryButton('RCA pack', Icons.download_outlined, () => downloadAndShare(context, 'rca-pack', id)),
           ]),
         ];
@@ -232,7 +235,7 @@ class DocumentsList extends StatelessWidget {
       searchHint: 'Number, title or tag',
       empty: sops ? 'No SOPs yet' : 'No documents yet',
       newLabel: sops ? 'New SOP' : 'Upload',
-      openNew: (context) => openForm(context, DocumentForm(category: sops ? 'SOP' : 'OTHER')),
+      openNew: !canEdit(context, 'quality') ? null : (context) => openForm(context, DocumentForm(category: sops ? 'SOP' : 'OTHER')),
       openDetail: (r) => DocumentDetail(id: r.str('id')),
       tile: (context, d) => RowTile(
         leading: Icon(d.str('fileName').isEmpty ? Icons.description_outlined : Icons.attach_file),
@@ -271,14 +274,20 @@ class DocumentDetail extends StatelessWidget {
         ActionButtons([
           if (d.str('fileName').isNotEmpty)
             primaryButton('Open file', Icons.download_outlined, () => downloadAndShare(context, 'document', id)),
-          secondaryButton('Edit', Icons.edit_outlined, () async {
-            final res = await openForm(context, DocumentForm(category: d.str('category'), existing: d));
-            if (res != null) reload();
-          }),
-          if (isFinance(context))
+          if (canEdit(context, 'quality'))
+            secondaryButton('Edit', Icons.edit_outlined, () async {
+              final res = await openForm(context, DocumentForm(category: d.str('category'), existing: d));
+              if (res != null) reload();
+            }),
+          if (canDelete(context))
             secondaryButton('Delete', Icons.delete_outline, () async {
               final res = await runErpAction(context, 'deletePlantDocument',
-                  id: id, confirmTitle: 'Delete ${d.str('title')}?', danger: true, confirmLabel: 'Delete', done: 'Document deleted');
+                  id: id,
+                  confirmTitle: 'Delete ${d.str('title')}?',
+                  confirmText: kDeleteNote,
+                  danger: true,
+                  confirmLabel: 'Delete',
+                  done: 'Document deleted');
               if (res != null && context.mounted) Navigator.of(context).pop();
             }, danger: true),
         ]),

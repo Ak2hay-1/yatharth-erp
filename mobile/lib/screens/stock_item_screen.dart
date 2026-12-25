@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/api_client.dart';
 import '../brand.dart';
 import '../util/format.dart' as f;
+import '../modules/common.dart';
 import '../widgets/common.dart';
 import '../kit/form.dart';
 import '../modules/inventory.dart';
@@ -48,6 +49,7 @@ class StockItemScreen extends StatelessWidget {
                   ]),
                 ),
               ),
+              if (canEdit(context, 'inventory')) ...[
               const SizedBox(height: 12),
               Row(children: [
                 Expanded(
@@ -72,6 +74,7 @@ class StockItemScreen extends StatelessWidget {
                   ),
                 ),
               ]),
+              ],
               const SectionTitle('Lots in stock (used earliest expiry first)'),
               Card(
                 clipBehavior: Clip.antiAlias,

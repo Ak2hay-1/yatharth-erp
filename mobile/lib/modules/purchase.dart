@@ -30,7 +30,7 @@ class PurchaseOrdersList extends StatelessWidget {
       searchHint: 'PO number or supplier',
       empty: 'No purchase orders match',
       newLabel: 'New PO',
-      openNew: (context) async {
+      openNew: !canEdit(context, 'purchase') ? null : (context) async {
         final res = await openForm(context, const PurchaseOrderForm());
         if (res is Json && context.mounted) await push(context, PurchaseOrderDetail(id: res.str('id')));
         return res;
@@ -144,20 +144,20 @@ class PurchaseOrderDetail extends StatelessWidget {
           ]),
           InfoCard(title: 'Notes', rows: [('Notes', p.str('notes'))]),
           ActionButtons([
-            if (status == 'DRAFT')
+            if (canEdit(context, 'purchase') && status == 'DRAFT')
               primaryButton('Confirm PO', Icons.check, () => act('confirmPurchaseOrder', title: 'Confirm ${p.str('number')}?', done: 'PO confirmed')),
-            if (status == 'CONFIRMED' && left.isNotEmpty)
+            if (canEdit(context, 'purchase') && status == 'CONFIRMED' && left.isNotEmpty)
               primaryButton('Receive goods', Icons.move_to_inbox_outlined, () async {
                 final res = await openForm(context, GrnForm(po: p, lines: left));
                 if (res is Json && context.mounted) await push(context, GrnDetail(id: res.str('id')));
                 reload();
               }),
-            if (status == 'DRAFT')
+            if (canEdit(context, 'purchase') && status == 'DRAFT')
               secondaryButton('Edit', Icons.edit_outlined, () async {
                 final res = await openForm(context, PurchaseOrderForm(existing: p));
                 if (res != null) reload();
               }),
-            if (status == 'DRAFT' || status == 'CONFIRMED')
+            if (canCancel(context) && (status == 'DRAFT' || status == 'CONFIRMED'))
               secondaryButton('Cancel PO', Icons.block,
                   () => act('cancelPurchaseOrder', title: 'Cancel ${p.str('number')}?', danger: true, done: 'PO cancelled'), danger: true),
           ]),
@@ -222,7 +222,7 @@ class GrnList extends StatelessWidget {
       searchHint: 'GRN number or supplier',
       empty: 'No goods receipts match',
       newLabel: 'Receive goods',
-      openNew: (context) async {
+      openNew: !canEdit(context, 'purchase') ? null : (context) async {
         final po = await Navigator.of(context).push<Json>(MaterialPageRoute(
           builder: (_) => RecordPicker(
             title: 'Choose a confirmed PO',
@@ -286,21 +286,21 @@ class GrnDetail extends StatelessWidget {
           ]),
           InfoCard(title: 'Notes', rows: [('Notes', g.str('notes'))]),
           ActionButtons([
-            if (status == 'DRAFT')
+            if (canEdit(context, 'purchase') && status == 'DRAFT')
               primaryButton('Confirm GRN', Icons.check, () => act('confirmGoodsReceipt',
                   title: 'Confirm ${g.str('number')}?', text: 'This puts the stock in, lot by lot.', done: 'GRN confirmed')),
-            if (status == 'CONFIRMED' && !liveBill && isFinance(context))
+            if (status == 'CONFIRMED' && !liveBill && canEdit(context, 'money'))
               primaryButton('Make supplier bill', Icons.receipt_outlined, () async {
                 final res = await openForm(context, _BillForm(grn: g));
                 if (res is Json && context.mounted) await push(context, SupplierBillDetail(id: res.str('id')));
                 reload();
               }),
-            if (status == 'DRAFT')
+            if (canEdit(context, 'purchase') && status == 'DRAFT')
               secondaryButton('Edit', Icons.edit_outlined, () async {
                 final res = await openForm(context, GrnForm(existing: g));
                 if (res != null) reload();
               }),
-            if (status == 'DRAFT' || status == 'CONFIRMED')
+            if (canCancel(context) && (status == 'DRAFT' || status == 'CONFIRMED'))
               secondaryButton('Cancel GRN', Icons.block, () => act('cancelGoodsReceipt',
                   title: 'Cancel ${g.str('number')}?',
                   text: status == 'CONFIRMED' ? 'The received stock is taken back out.' : null,
@@ -399,12 +399,12 @@ class SupplierBillDetail extends StatelessWidget {
           ]),
           InfoCard(title: 'Notes', rows: [('Notes', b.str('notes'))]),
           ActionButtons([
-            if (b.str('status') == 'CONFIRMED' && due > 0.009)
+            if (canEdit(context, 'money') && b.str('status') == 'CONFIRMED' && due > 0.009)
               primaryButton('Record payment', Icons.payments_outlined, () async {
                 final res = await openForm(context, PaymentForm(direction: 'OUT', party: b.obj('supplier')));
                 if (res != null) reload();
               }),
-            if (b.str('status') == 'CONFIRMED')
+            if (canCancel(context) && isFinance(context) && b.str('status') == 'CONFIRMED')
               secondaryButton('Cancel bill', Icons.block, () async {
                 final res = await runErpAction(context, 'cancelSupplierBill',
                     id: id, confirmTitle: 'Cancel ${b.str('number')}?', danger: true, done: 'Bill cancelled');

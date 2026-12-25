@@ -26,4 +26,4 @@ const docStatuses = [('DRAFT', 'Draft'), ('CONFIRMED', 'Confirmed'), ('COMPLETED
 const paymentModes = [('CASH', 'Cash'), ('UPI', 'UPI'), ('NEFT', 'NEFT / bank'), ('CHEQUE', 'Cheque'), ('OTHER', 'Other')];
 const channels = [('B2B', 'B2B'), ('B2C', 'B2C')];
 const partyKinds = [('CUSTOMER', 'Customer'), ('SUPPLIER', 'Supplier'), ('BOTH', 'Customer and supplier')];
-const roles = [('STAFF', 'Staff'), ('ADMIN', 'Admin'), ('SUPER_ADMIN', 'Super Admin')];
+const roles = [('LIMITED', 'Limited staff'), ('STAFF', 'Staff'), ('ADMIN', 'Admin'), ('SUPER_ADMIN', 'Super Admin')];

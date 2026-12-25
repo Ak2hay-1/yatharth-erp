@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api/api_client.dart';
+import '../api/session.dart';
 import '../brand.dart';
 import '../kit/form.dart';
 import '../modules/common.dart';
@@ -15,13 +16,18 @@ import '../util/format.dart' as f;
 import '../widgets/common.dart';
 import '../widgets/ui.dart';
 import 'inventory_screen.dart';
+import 'more_screen.dart';
 import 'stock_item_screen.dart';
 
 /// Home: this month's business at a glance, stock alerts and shortcuts. Mirrors the web dashboard.
 class DashboardScreen extends StatelessWidget {
-  const DashboardScreen({super.key, required this.onOpenInventory, required this.onOpenSales});
-  final void Function(InventoryView view) onOpenInventory;
-  final VoidCallback onOpenSales;
+  const DashboardScreen({super.key, this.onOpenInventory, this.onOpenSales});
+
+  /// Opens the Inventory tab; null when this person can't open Inventory.
+  final void Function(InventoryView view)? onOpenInventory;
+
+  /// Opens the Sales tab; null when this person can't open Sales.
+  final VoidCallback? onOpenSales;
 
   static String greeting(DateTime now) {
     final h = now.toUtc().add(const Duration(hours: 5, minutes: 30)).hour;
@@ -30,19 +36,70 @@ class DashboardScreen extends StatelessWidget {
     return 'Good evening';
   }
 
-  Future<(Json, Json?)> _load(BuildContext context, bool finance) async {
+  Future<(Json, Json?)> _load(BuildContext context, bool reports) async {
     final api = SessionScope.api(context);
     final results = await Future.wait([
       api.get('/dashboard'),
-      if (finance) api.get('/reports'),
+      if (reports) api.get('/reports'),
     ]);
-    return (results[0], finance ? results[1] : null);
+    return (results[0], reports ? results[1] : null);
   }
 
   @override
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
-    final finance = session.user?.isFinance ?? false;
+    final u = me(context);
+    // Business figures come from Reports (Admin, Super Admin, or limited staff with Reports open).
+    final reports = u.canView('reports');
+    final sales = u.canView('sales');
+    final production = u.canView('production');
+    final stock = u.canView('inventory') && onOpenInventory != null;
+    final shortcuts = <Widget>[
+      if (u.canEdit('sales'))
+        ActionTile(label: 'New order', icon: Icons.add_shopping_cart, onTap: () => openForm(context, const SalesOrderForm())),
+      if (u.canEdit('sales'))
+        ActionTile(
+            label: 'Counter sale',
+            icon: Icons.storefront_outlined,
+            color: Brand.ok,
+            tint: Brand.okTint,
+            onTap: () => openForm(context, const CounterSaleForm())),
+      if (u.canEdit('purchase'))
+        ActionTile(
+            label: 'Receive goods',
+            icon: Icons.move_to_inbox_outlined,
+            color: Brand.blue,
+            tint: Brand.blueTint,
+            onTap: () => push(context, const GrnList())),
+      if (u.canEdit('production'))
+        ActionTile(
+            label: 'Work order',
+            icon: Icons.precision_manufacturing_outlined,
+            color: Brand.graphite,
+            tint: Brand.line,
+            onTap: () => openForm(context, const WorkOrderForm())),
+      if (u.canEdit('inventory'))
+        ActionTile(
+            label: 'Adjust stock',
+            icon: Icons.tune,
+            color: Brand.warning,
+            tint: Brand.warningTint,
+            onTap: () => openForm(context, const AdjustStockScreen())),
+      if (u.canEdit('money'))
+        ActionTile(
+            label: 'Payment',
+            icon: Icons.payments_outlined,
+            color: Brand.ok,
+            tint: Brand.okTint,
+            onTap: () => openForm(context, const PaymentForm())),
+      if (u.canEdit('quality'))
+        ActionTile(
+            label: 'Complaint',
+            icon: Icons.report_problem_outlined,
+            color: Brand.danger,
+            tint: Brand.dangerTint,
+            onTap: () => openForm(context, const ComplaintForm())),
+    ];
     final first = (session.user?.name ?? '').split(' ').first;
     final now = DateTime.now();
     return Scaffold(
@@ -54,6 +111,7 @@ class DashboardScreen extends StatelessWidget {
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Brand.graphiteSoft)),
         ]),
         actions: [
+          if (canView(context, 'sales') || canView(context, 'masters'))
           IconButton(
             tooltip: 'Search',
             icon: const Icon(Icons.search),
@@ -63,7 +121,7 @@ class DashboardScreen extends StatelessWidget {
         ],
       ),
       body: Loader<(Json, Json?)>(
-        load: () => _load(context, finance),
+        load: () => _load(context, reports),
         builder: (context, data, reload) {
           final (d, r) = data;
           final o = r?.obj('overview');
@@ -99,7 +157,7 @@ class DashboardScreen extends StatelessWidget {
                     icon: Icons.receipt_long_outlined,
                     color: Brand.ok,
                     tint: Brand.okTint,
-                    onTap: () => push(context, const InvoicesList()),
+                    onTap: sales ? () => push(context, const InvoicesList()) : null,
                   ),
                   StatCard(
                     label: 'Active customers',
@@ -110,8 +168,9 @@ class DashboardScreen extends StatelessWidget {
                     tint: Brand.line,
                   ),
                 ]),
-              ] else
+              ] else if (sales || production)
                 _grid([
+                  if (sales)
                   StatCard(
                     label: "Today's sales",
                     value: f.rupees(d.numv('todaySales')),
@@ -119,8 +178,9 @@ class DashboardScreen extends StatelessWidget {
                     icon: Icons.receipt_long_outlined,
                     color: Brand.ok,
                     tint: Brand.okTint,
-                    onTap: () => push(context, const InvoicesList()),
+                    onTap: sales ? () => push(context, const InvoicesList()) : null,
                   ),
+                  if (production)
                   StatCard(
                     label: "Today's production",
                     value: f.qty(d.numv('todayProductionQty')),
@@ -129,60 +189,23 @@ class DashboardScreen extends StatelessWidget {
                     onTap: () => push(context, const ProductionBatchesList()),
                   ),
                 ]),
-              const SizedBox(height: 14),
+              if (o != null || sales || production) const SizedBox(height: 14),
 
               // ---- Shortcuts
-              ActionGrid([
-                ActionTile(
-                    label: 'New order',
-                    icon: Icons.add_shopping_cart,
-                    onTap: () => openForm(context, const SalesOrderForm())),
-                ActionTile(
-                    label: 'Counter sale',
-                    icon: Icons.storefront_outlined,
-                    color: Brand.ok,
-                    tint: Brand.okTint,
-                    onTap: () => openForm(context, const CounterSaleForm())),
-                ActionTile(
-                    label: 'Receive goods',
-                    icon: Icons.move_to_inbox_outlined,
-                    color: Brand.blue,
-                    tint: Brand.blueTint,
-                    onTap: () => push(context, const GrnList())),
-                ActionTile(
-                    label: 'Work order',
-                    icon: Icons.precision_manufacturing_outlined,
-                    color: Brand.graphite,
-                    tint: Brand.line,
-                    onTap: () => openForm(context, const WorkOrderForm())),
-                ActionTile(
-                    label: 'Adjust stock',
-                    icon: Icons.tune,
-                    color: Brand.warning,
-                    tint: Brand.warningTint,
-                    onTap: () => openForm(context, const AdjustStockScreen())),
-                if (finance)
-                  ActionTile(
-                      label: 'Payment',
-                      icon: Icons.payments_outlined,
-                      color: Brand.ok,
-                      tint: Brand.okTint,
-                      onTap: () => openForm(context, const PaymentForm()))
-                else
-                  ActionTile(
-                      label: 'Complaint',
-                      icon: Icons.report_problem_outlined,
-                      color: Brand.danger,
-                      tint: Brand.dangerTint,
-                      onTap: () => openForm(context, const ComplaintForm())),
-              ]),
-              const SizedBox(height: 14),
+              if (shortcuts.isNotEmpty) ...[ActionGrid(shortcuts), const SizedBox(height: 14)],
+
+              // ---- Limited staff: the sections open to them, like the web's start page
+              if (u.isLimited) ...[
+                _YourSections(user: u),
+                const SizedBox(height: 14),
+              ],
 
               // ---- Stock alerts
+              if (stock)
               PanelCard(
                 title: 'Stock alerts',
                 padding: EdgeInsets.zero,
-                action: TextButton(onPressed: () => onOpenInventory(InventoryView.stock), child: const Text('Inventory')),
+                action: TextButton(onPressed: () => onOpenInventory!(InventoryView.stock), child: const Text('Inventory')),
                 child: Column(children: [
                   AlertRow(
                     icon: Icons.event_busy,
@@ -190,7 +213,7 @@ class DashboardScreen extends StatelessWidget {
                     count: d.intv('expiredCount'),
                     color: Brand.danger,
                     tint: Brand.dangerTint,
-                    onTap: () => onOpenInventory(InventoryView.expiring),
+                    onTap: () => onOpenInventory!(InventoryView.expiring),
                   ),
                   const Divider(height: 1),
                   AlertRow(
@@ -199,7 +222,7 @@ class DashboardScreen extends StatelessWidget {
                     count: expiring7.length,
                     color: Brand.warning,
                     tint: Brand.warningTint,
-                    onTap: () => onOpenInventory(InventoryView.expiring),
+                    onTap: () => onOpenInventory!(InventoryView.expiring),
                   ),
                   const Divider(height: 1),
                   AlertRow(
@@ -208,7 +231,7 @@ class DashboardScreen extends StatelessWidget {
                     count: low.length,
                     color: Brand.orange,
                     tint: Brand.orangeTint,
-                    onTap: () => onOpenInventory(InventoryView.lowStock),
+                    onTap: () => onOpenInventory!(InventoryView.lowStock),
                   ),
                 ]),
               ),
@@ -242,10 +265,13 @@ class DashboardScreen extends StatelessWidget {
               ],
 
               // ---- Production
+              if (production || o != null) ...[
               const SizedBox(height: 14),
               PanelCard(
                 title: 'Production',
-                action: TextButton(onPressed: () => push(context, const WorkOrdersList()), child: const Text('Work orders')),
+                action: production
+                    ? TextButton(onPressed: () => push(context, const WorkOrdersList()), child: const Text('Work orders'))
+                    : null,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     Expanded(child: _mini('Made today', f.qty(d.numv('todayProductionQty')))),
@@ -263,6 +289,7 @@ class DashboardScreen extends StatelessWidget {
                   ],
                 ]),
               ),
+              ],
 
               // ---- Top products and money
               if (o != null) ...[
@@ -305,7 +332,9 @@ class DashboardScreen extends StatelessWidget {
                 const SizedBox(height: 14),
                 PanelCard(
                   title: 'Money to collect',
-                  action: TextButton(onPressed: () => push(context, const PaymentsList()), child: const Text('Payments')),
+                  action: u.canView('money')
+                      ? TextButton(onPressed: () => push(context, const PaymentsList()), child: const Text('Payments'))
+                      : null,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
                       Expanded(child: _mini('Receivables', f.rupees(k.numv('receivables')))),
@@ -324,12 +353,12 @@ class DashboardScreen extends StatelessWidget {
               ],
 
               // ---- Expiring soon and low stock lists
-              if (expiring7.isNotEmpty || low.isNotEmpty) const SizedBox(height: 14),
-              if (low.isNotEmpty)
+              if (stock && (expiring7.isNotEmpty || low.isNotEmpty)) const SizedBox(height: 14),
+              if (stock && low.isNotEmpty)
                 PanelCard(
                   title: 'Low stock',
                   padding: const EdgeInsets.only(bottom: 6),
-                  action: TextButton(onPressed: () => onOpenInventory(InventoryView.lowStock), child: const Text('All')),
+                  action: TextButton(onPressed: () => onOpenInventory!(InventoryView.lowStock), child: const Text('All')),
                   child: Column(children: [
                     for (final row in low.take(5))
                       ListTile(
@@ -342,12 +371,12 @@ class DashboardScreen extends StatelessWidget {
                       ),
                   ]),
                 ),
-              if (expiring7.isNotEmpty) ...[
+              if (stock && expiring7.isNotEmpty) ...[
                 if (low.isNotEmpty) const SizedBox(height: 14),
                 PanelCard(
                   title: 'Expiring this week',
                   padding: const EdgeInsets.only(bottom: 6),
-                  action: TextButton(onPressed: () => onOpenInventory(InventoryView.expiring), child: const Text('All')),
+                  action: TextButton(onPressed: () => onOpenInventory!(InventoryView.expiring), child: const Text('All')),
                   child: Column(children: [
                     for (final b in expiring7.take(5))
                       ListTile(
@@ -388,4 +417,25 @@ class DashboardScreen extends StatelessWidget {
         const SizedBox(width: 6),
         Text(text, style: const TextStyle(fontSize: 12, color: Brand.graphiteSoft)),
       ]);
+}
+
+/// The menu sections a limited staff member can open, as tiles.
+class _YourSections extends StatelessWidget {
+  const _YourSections({required this.user});
+  final ErpUser user;
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = sectionsFor(user);
+    return PanelCard(
+      title: 'Open to you',
+      child: groups.isEmpty
+          ? const Text('No sections are open to you yet. Ask your Super Admin to open the ones you need.',
+              style: TextStyle(color: Brand.graphiteSoft))
+          : ActionGrid([
+              for (final (group, entries) in groups)
+                for (final e in entries) menuTile(context, e, group: group),
+            ]),
+    );
+  }
 }

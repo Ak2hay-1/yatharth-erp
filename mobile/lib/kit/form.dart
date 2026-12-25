@@ -9,11 +9,14 @@ import '../widgets/common.dart';
 
 /// Field descriptions for [ErpForm]. Values are sent the way the web forms send them.
 sealed class FieldSpec {
-  const FieldSpec(this.key, this.label, {this.required = false, this.help});
+  const FieldSpec(this.key, this.label, {this.required = false, this.help, this.showWhen});
   final String key;
   final String label;
   final bool required;
   final String? help;
+
+  /// Show (and send) this field only while another select field has this value: (key, value).
+  final (String, String)? showWhen;
 }
 
 enum TextKind { text, number, multiline, email, phone, password }
@@ -34,7 +37,7 @@ class DateSpec extends FieldSpec {
 }
 
 class SelectSpec extends FieldSpec {
-  const SelectSpec(super.key, super.label, {required this.options, this.initial, super.required, super.help});
+  const SelectSpec(super.key, super.label, {required this.options, this.initial, super.required, super.help, super.showWhen});
   final List<(String, String)> options;
   final String? initial;
 }
@@ -210,7 +213,7 @@ class _ErpFormState extends State<ErpForm> {
 
   Map<String, Object?>? _collect() {
     final out = <String, Object?>{};
-    for (final s in widget.fields) {
+    for (final s in widget.fields.where(_shown)) {
       switch (s) {
         case TextSpec():
           final v = _c.texts[s.key]!.text.trim();
@@ -256,6 +259,11 @@ class _ErpFormState extends State<ErpForm> {
     return out;
   }
 
+  bool _shown(FieldSpec s) {
+    final w = s.showWhen;
+    return w == null || _c.values[w.$1] == w.$2;
+  }
+
   Map<String, Object?>? _fail(String message) {
     showMessage(context, message);
     return null;
@@ -291,7 +299,7 @@ class _ErpFormState extends State<ErpForm> {
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(widget.intro!, style: const TextStyle(color: Brand.graphiteSoft)),
           ),
-        for (final s in widget.fields) Padding(padding: const EdgeInsets.only(bottom: 14), child: _field(s)),
+        for (final s in widget.fields.where(_shown)) Padding(padding: const EdgeInsets.only(bottom: 14), child: _field(s)),
       ]),
     );
   }

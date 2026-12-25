@@ -29,7 +29,7 @@ class WorkOrdersList extends StatelessWidget {
       searchHint: 'WO number or product',
       empty: 'No work orders match',
       newLabel: 'New work order',
-      openNew: (context) async {
+      openNew: !canEdit(context, 'production') ? null : (context) async {
         final res = await openForm(context, const WorkOrderForm());
         if (res is Json && context.mounted) await push(context, WorkOrderDetail(id: res.str('id')));
         return res;
@@ -115,20 +115,20 @@ class WorkOrderDetail extends StatelessWidget {
           ]),
           InfoCard(title: 'Notes', rows: [('Notes', w.str('notes'))]),
           ActionButtons([
-            if (status == 'DRAFT')
+            if (canEdit(context, 'production') && status == 'DRAFT')
               primaryButton('Start', Icons.play_arrow, () => act('startWorkOrder', done: 'Work order started')),
-            if (status == 'CONFIRMED')
+            if (canEdit(context, 'production') && status == 'CONFIRMED')
               primaryButton('Record batch', Icons.factory_outlined, () async {
                 final res = await openForm(context, ProduceBatchForm(workOrder: w));
                 if (res != null) reload();
               }),
-            if (status == 'CONFIRMED' || status == 'COMPLETED')
+            if (canCancel(context) && (status == 'CONFIRMED' || status == 'COMPLETED'))
               secondaryButton('Reverse', Icons.undo, () => act('reverseWorkOrder',
                   title: 'Reverse ${w.str('number')}?',
                   text: 'Produced stock is taken back out and the materials are returned, as on the web.',
                   danger: true,
                   done: 'Work order reversed'), danger: true),
-            if (status == 'DRAFT' || status == 'CONFIRMED')
+            if (canCancel(context) && (status == 'DRAFT' || status == 'CONFIRMED'))
               secondaryButton('Cancel', Icons.block, () => act('cancelWorkOrder',
                   title: 'Cancel ${w.str('number')}?', danger: true, done: 'Work order cancelled'), danger: true),
           ]),
@@ -244,7 +244,7 @@ class RecipesList extends StatelessWidget {
       searchHint: 'Recipe or product',
       empty: 'No recipes yet',
       newLabel: 'New recipe',
-      openNew: (context) => openForm(context, const RecipeForm()),
+      openNew: !canEdit(context, 'recipes') ? null : (context) => openForm(context, const RecipeForm()),
       openDetail: (r) => RecipeDetail(id: r.str('id')),
       tile: (context, r) => RowTile(
         title: r.str('name'),
@@ -307,13 +307,20 @@ class RecipeDetail extends StatelessWidget {
               for (final t in r.list('translations')) ListTile(dense: true, title: Text(t.str('name')), trailing: Text(t.str('locale'))),
             ]),
           ActionButtons([
-            primaryButton('Edit', Icons.edit_outlined, () async {
-              final res = await openForm(context, RecipeForm(existing: r));
-              if (res != null) reload();
-            }),
-            secondaryButton('Delete', Icons.delete_outline, () async {
+            if (canEdit(context, 'recipes'))
+              primaryButton('Edit', Icons.edit_outlined, () async {
+                final res = await openForm(context, RecipeForm(existing: r));
+                if (res != null) reload();
+              }),
+            if (canDelete(context))
+              secondaryButton('Delete', Icons.delete_outline, () async {
               final res = await runErpAction(context, 'deleteRecipe',
-                  id: id, confirmTitle: 'Delete ${r.str('name')}?', danger: true, confirmLabel: 'Delete', done: 'Recipe deleted');
+                  id: id,
+                  confirmTitle: 'Delete ${r.str('name')}?',
+                  confirmText: kDeleteNote,
+                  danger: true,
+                  confirmLabel: 'Delete',
+                  done: 'Recipe deleted');
               if (res != null && context.mounted) Navigator.of(context).pop();
             }, danger: true),
           ]),
