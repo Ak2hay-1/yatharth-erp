@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
-import { ProductCard } from "@/components/product-card";
+import { LineGrid } from "@/components/line-card";
 import { fetchProducts, type PublicProduct } from "@/lib/api";
 import { PRODUCT_TABS, type ProductTab } from "@/lib/catalog";
+import { groupProductLines } from "@/lib/product-lines";
+import { pageMetadata } from "@/lib/seo";
 import { SITE_NAME } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -15,17 +16,28 @@ export const metadata: Metadata = {
   }),
 };
 
+const HEADINGS: Record<ProductTab, string> = {
+  all: "Frozen patties, nuggets and cheese balls",
+  veg: "Frozen veg patties and nuggets",
+  "non-veg": "Frozen chicken patties, nuggets and cheese balls",
+  nuggets: "Frozen nuggets and cheese balls",
+  packs: "HORECA packs",
+};
+
 function isTab(value: string | undefined): value is ProductTab {
   return PRODUCT_TABS.some((tab) => tab.id === value);
 }
 
+function hasHorecaPacks(products: PublicProduct[]) {
+  return products.some((p) => p.packType === "HORECA");
+}
+
 function filterProducts(products: PublicProduct[], tab: ProductTab, query: string) {
   let list = products;
-  if (tab === "nuggets") list = list.filter((p) => /nugget/i.test(p.name));
+  if (tab === "nuggets") list = list.filter((p) => /nugget|\bballs?\b|popper/i.test(p.name));
   if (tab === "packs") {
     // Products tagged HORECA in the ERP; until any are tagged, every multi-piece bulk pack.
-    const horeca = list.filter((p) => p.packType === "HORECA");
-    list = horeca.length > 0 ? horeca : list.filter((p) => p.unitsPerPkt > 1);
+    list = hasHorecaPacks(list) ? list.filter((p) => p.packType === "HORECA") : list.filter((p) => p.unitsPerPkt > 1);
   }
   const needle = query.trim().toLowerCase();
   if (needle) {
@@ -51,66 +63,71 @@ export default async function ProductsPage({
   const tab: ProductTab = isTab(params.tab) ? params.tab : "all";
   const query = (params.q ?? "").trim();
   const category = tab === "veg" || tab === "non-veg" ? tab : undefined;
-  const products = filterProducts(await fetchProducts(category), tab, query);
+  const all = await fetchProducts(category);
+  const products = filterProducts(all, tab, query);
+  const lines = groupProductLines(products);
+  // "Packs" repeats the full list until products are tagged HORECA in the ERP, so it only shows then.
+  const tabs = PRODUCT_TABS.filter((item) => item.id !== "packs" || tab === "packs" || hasHorecaPacks(all));
 
   return (
-    <div className="min-h-full bg-cream">
-      <div className="border-b border-black/5 bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-12 md:py-14">
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand">Catalog</p>
-          <h1 className="font-display mt-2 text-4xl text-ink md:text-5xl">Products</h1>
-          <p className="mt-3 max-w-2xl text-muted">
-            Frozen veg and non-veg lines for restaurants, hotels, cafes and distributors. Open a product for pack
-            details, or send an enquiry.
-          </p>
-          {query ? (
-            <p className="mt-4 text-sm text-ink">
-              Results for <span className="font-semibold">&ldquo;{query}&rdquo;</span>
-            </p>
-          ) : null}
+    <>
+      <section className="bg-crumb">
+        <div className="wrap pb-8 pt-10 lg:pb-10 lg:pt-14">
+          <h1 className="title max-w-3xl lg:text-[3.5rem]">{HEADINGS[tab]}</h1>
+          <p className="lede mt-3 max-w-2xl font-medium">Prices are per packet, for restaurants, hotels, cafes and distributors.</p>
 
-          <div className="mt-8 flex flex-wrap gap-2">
-            {PRODUCT_TABS.map((item) => (
-              <Link
-                key={item.id}
-                href={listingHref(item.id, query)}
-                aria-current={tab === item.id ? "page" : undefined}
-                className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
-                  tab === item.id ? "bg-brand text-ink" : "bg-cream text-muted hover:bg-neutral-200"
-                }`}
-              >
-                {item.label}
-              </Link>
-            ))}
+          <div className="mt-7 flex flex-wrap items-center gap-x-8 gap-y-4">
+            <nav aria-label="Filter products" className="flex flex-wrap gap-2">
+              {tabs.map((item) => (
+                <Link
+                  key={item.id}
+                  href={listingHref(item.id, query)}
+                  aria-current={tab === item.id ? "page" : undefined}
+                  className={`flex min-h-11 items-center rounded-xl px-4 font-bold transition ${
+                    tab === item.id ? "bg-ink text-white" : "bg-white hover:bg-crumb-pale"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </nav>
+            <form action="/products" role="search" className="flex w-full gap-2 sm:w-auto lg:ml-auto">
+              {tab !== "all" ? <input type="hidden" name="tab" value={tab} /> : null}
+              <label className="min-w-0 flex-1 sm:w-64">
+                <span className="sr-only">Search products</span>
+                <input name="q" type="search" defaultValue={query} placeholder="Search products" className="field border-ink" />
+              </label>
+              <button type="submit" className="btn btn-ink">
+                Search
+              </button>
+            </form>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div className="mx-auto max-w-6xl px-4 py-12">
-        {products.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-neutral-300 bg-white p-8 text-center text-muted">
-            {tab === "packs" ? (
-              <p>
-                No pack-labelled products in the live catalog yet.{" "}
-                <Link href="/price-list" className="font-semibold text-brand hover:underline">
-                  See HORECA rates in the e-catalog
-                </Link>
-                .
-              </p>
-            ) : query || tab !== "all" ? (
-              <p>No products match this filter. Try another category or clear the search.</p>
-            ) : (
-              <p>Catalog not synced yet. Publish from ERP Settings → Website sync.</p>
-            )}
-          </div>
+      <section className="wrap py-10 lg:py-14">
+        {query ? (
+          <p className="mb-8 text-lg">
+            {products.length === 0 ? "Nothing matches" : "Results for"} <strong>&ldquo;{query}&rdquo;</strong>.{" "}
+            <Link href={listingHref(tab, "")} className="font-bold text-brand-deep underline">
+              Clear search
+            </Link>
+          </p>
+        ) : null}
+        {lines.length > 0 ? (
+          <LineGrid lines={lines} headingLevel="h2" />
         ) : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {products.map((p) => (
-              <ProductCard key={p.sku} product={p} showPrice />
-            ))}
+          <div className="rounded-pack bg-crumb-pale p-8 text-center">
+            <p>
+              {query || tab !== "all" ? "No products here yet. " : "The catalogue is being updated. "}
+              <Link href="/contact" className="font-bold text-brand-deep underline">
+                Ask us what is in stock
+              </Link>
+              .
+            </p>
           </div>
         )}
-      </div>
-    </div>
+      </section>
+    </>
   );
 }

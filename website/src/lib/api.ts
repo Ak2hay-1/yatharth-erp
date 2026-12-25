@@ -97,6 +97,8 @@ export async function submitContact(data: {
   phone?: string;
   message: string;
 }): Promise<{ ok: boolean; error?: string }> {
+  // A preview reads the live catalogue but must never send enquiries to the plant.
+  if (process.env.NEXT_PUBLIC_PREVIEW) return { ok: false, error: "This is a preview, so nothing was sent." };
   const base = apiBase();
   if (!base) return { ok: false, error: "Website API not configured" };
   const res = await fetch(`${base}/v1/public/contact`, {
@@ -119,4 +121,14 @@ export function assetUrl(path: string): string {
 
 export function money(n: number) {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(n);
+}
+
+/** Rupees without empty paise: ₹420, but ₹522.50. */
+export function rupees(n: number) {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(n);
 }

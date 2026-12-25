@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NAV_LINKS, type NavLink } from "@/lib/catalog";
 
 function isNavGroup(link: NavLink): link is Extract<NavLink, { children: unknown }> {
@@ -10,79 +10,60 @@ function isNavGroup(link: NavLink): link is Extract<NavLink, { children: unknown
 
 export function MobileNav() {
   const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   return (
-    <div className="xl:hidden">
+    <div className="lg:hidden">
       <button
         type="button"
-        aria-label={open ? "Close menu" : "Open menu"}
+        aria-expanded={open}
+        aria-controls="mobile-menu"
         onClick={() => setOpen(!open)}
-        className="rounded-lg p-2 text-white/85 hover:bg-white/10"
+        className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 font-bold hover:bg-crumb-pale"
       >
-        {open ? (
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M18 6L6 18M6 6l12 12" />
-          </svg>
-        ) : (
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M3 12h18M3 6h18M3 18h18" />
-          </svg>
-        )}
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+          {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+        </svg>
+        {open ? "Close" : "Menu"}
       </button>
 
       {open ? (
-        <div className="absolute left-0 right-0 top-full z-50 border-b border-white/10 bg-[#23262C] shadow-xl">
-          <nav className="mx-auto max-w-6xl space-y-1 px-4 py-4">
-            <form action="/products" className="mb-3">
-              <label className="block text-xs font-semibold uppercase tracking-wide text-white/40">
-                Search products
-                <input
-                  name="q"
-                  placeholder="Patties, nuggets…"
-                  className="mt-2 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm font-normal normal-case tracking-normal text-white outline-none placeholder:text-white/40 focus:border-[#FE7733]"
-                />
+        <div id="mobile-menu" className="absolute inset-x-0 top-full z-50 max-h-[calc(100dvh-8rem)] overflow-y-auto border-b-2 border-ink bg-white shadow-xl">
+          <nav aria-label="Main" className="wrap py-4">
+            <form action="/products" role="search" className="mb-3 flex gap-2">
+              <label className="min-w-0 flex-1">
+                <span className="sr-only">Search products</span>
+                <input name="q" type="search" placeholder="Search patties, nuggets…" className="field" />
               </label>
+              <button type="submit" className="btn btn-ink">Search</button>
             </form>
             {NAV_LINKS.map((link) =>
               isNavGroup(link) ? (
-                <div key={link.label} className="py-2">
-                  <p className="px-3 text-xs font-semibold uppercase tracking-wide text-white/40">{link.label}</p>
-                  {link.children.map((child) => (
+                <div key={link.label} className="border-b border-ink/10 py-2">
+                  {link.children.map((child, i) => (
                     <Link
                       key={child.slug}
                       href={child.href}
-                      onClick={() => setOpen(false)}
-                      className="block rounded-lg px-3 py-2 text-sm text-white/85 hover:bg-white/5"
+                      onClick={close}
+                      className={i === 0 ? "block py-2.5 text-xl font-bold" : "mr-2 mt-1 inline-block rounded-lg bg-crumb-pale px-3 py-2 font-semibold"}
                     >
                       {child.label}
                     </Link>
                   ))}
                 </div>
               ) : (
-                <Link
-                  key={link.href}
-                  href={link.href!}
-                  onClick={() => setOpen(false)}
-                  className="block rounded-lg px-3 py-2 text-sm text-white/85 hover:bg-white/5"
-                >
+                <Link key={link.href} href={link.href} onClick={close} className="block border-b border-ink/10 py-3 text-xl font-bold last:border-0">
                   {link.label}
                 </Link>
               ),
             )}
-            <Link
-              href="/order"
-              onClick={() => setOpen(false)}
-              className="mt-2 block rounded-lg border border-white/20 px-4 py-3 text-center text-sm font-semibold text-white hover:bg-white/5"
-            >
-              My order
-            </Link>
-            <Link
-              href="/contact"
-              onClick={() => setOpen(false)}
-              className="mt-2 block rounded-lg bg-[#FE7733] px-4 py-3 text-center text-sm font-semibold text-[#23262C]"
-            >
-              Enquire
-            </Link>
           </nav>
         </div>
       ) : null}

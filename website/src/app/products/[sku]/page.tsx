@@ -2,14 +2,18 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ProductCard } from "@/components/product-card";
+import { BackOfPack } from "@/components/back-of-pack";
 import { JsonLd } from "@/components/json-ld";
-import { ProductCardActions } from "@/components/product-card-actions";
-import { fetchProduct, fetchProducts, money } from "@/lib/api";
-import { FROZEN_HANDLING, isVegProduct, packLabel, productImageSrc, productSummary } from "@/lib/product-media";
+import { LineGrid } from "@/components/line-card";
+import { VegMark, WhatsAppIcon } from "@/components/marks";
+import { OrderControl } from "@/components/order-control";
+import { fetchCompany, fetchProduct, fetchProducts, money, rupees } from "@/lib/api";
 import { SERVICE_AREAS } from "@/lib/catalog";
+import { buildWhatsAppUrl } from "@/lib/order-message";
+import { groupProductLines } from "@/lib/product-lines";
+import { FROZEN_HANDLING, isVegProduct, packLabel, productImageSrc, productSummary } from "@/lib/product-media";
 import { breadcrumbJsonLd, pageMetadata, productJsonLd } from "@/lib/seo";
-import { SITE_NAME } from "@/lib/site";
+import { CONTACT, SITE_NAME } from "@/lib/site";
 
 type PageProps = { params: Promise<{ sku: string }> };
 
@@ -33,7 +37,7 @@ function productMetaDescription(product: NonNullable<Awaited<ReturnType<typeof f
   return `${product.name} (${veg ? "veg" : "non-veg"}), ${packLabel(product)}. Frozen, made in Pune by ${SITE_NAME} for restaurants, cafes, hotels and distributors.${rate}`;
 }
 
-/** Main delivery areas named first on product pages; the full list is on the About page. */
+/** Main delivery areas named first on product pages; the full list is in the footer. */
 const KEY_AREAS = SERVICE_AREAS.filter((area) =>
   ["Pune", "Pimpri-Chinchwad", "Mumbai", "Nashik", "Kolhapur", "Nagpur"].includes(area),
 );
@@ -44,25 +48,23 @@ export default async function ProductDetailPage({ params }: PageProps) {
   if (!product) notFound();
 
   const veg = isVegProduct(product.category);
-  const img = productImageSrc(product);
+  const [siblings, company] = await Promise.all([fetchProducts(veg ? "veg" : "non-veg"), fetchCompany()]);
+  const lines = groupProductLines(siblings);
+  // The product itself is always on the page, even if the list has not caught up with it yet.
+  const line = lines.find((l) => l.sizes.some((s) => s.sku === product.sku)) ?? groupProductLines([product])[0];
+  const size = line.sizes.find((s) => s.sku === product.sku) ?? line.sizes[0];
+  const related = lines.filter((l) => l.key !== line.key).slice(0, 3);
+
   const label = packLabel(product);
   const enquireHref = `/contact?product=${encodeURIComponent(product.name)}`;
-  const lane = product.category === "non-veg" ? "non-veg" : product.category === "veg" ? "veg" : undefined;
-  const related = (await fetchProducts(lane)).filter((item) => item.sku !== product.sku).slice(0, 4);
   const summary = productSummary(product);
   const productPath = `/products/${encodeURIComponent(product.sku)}`;
-
-  const specs = [
-    ["Category", veg ? "Veg" : "Non-veg"],
-    ["Pack", label],
-    ["Units per packet", String(product.unitsPerPkt)],
-    ["USP", product.usp > 0 ? money(product.usp) : "On request"],
-    ["B2B rate", product.rateB2b > 0 ? money(product.rateB2b) : "On request"],
-  ];
+  const phone = company?.phone?.trim() || CONTACT.phone;
+  const whatsApp = buildWhatsAppUrl(phone, `Hello Yathartha Foods, I would like to enquire about ${product.name} (${label}).`);
 
   return (
-    <div className="min-h-full bg-cream">
-      <JsonLd data={productJsonLd(product, { description: summary, image: img, packLabel: label })} />
+    <>
+      <JsonLd data={productJsonLd(product, { description: summary, image: size.image, packLabel: label })} />
       <JsonLd
         data={breadcrumbJsonLd([
           { name: "Home", path: "/" },
@@ -70,98 +72,120 @@ export default async function ProductDetailPage({ params }: PageProps) {
           { name: product.name, path: productPath },
         ])}
       />
-      <div className="mx-auto max-w-6xl px-4 py-10 md:py-14">
-        <p className="text-sm text-muted">
-          <Link href="/" className="hover:text-brand">
+
+      <div className="wrap pb-14 pt-5 lg:pb-20">
+        <nav aria-label="Breadcrumb" className="text-[0.9375rem] text-muted">
+          <Link href="/" className="hover:text-brand-deep">
             Home
           </Link>
-          <span className="px-2">/</span>
-          <Link href="/products" className="hover:text-brand">
+          <span aria-hidden> / </span>
+          <Link href="/products" className="hover:text-brand-deep">
             Products
           </Link>
-          <span className="px-2">/</span>
+          <span aria-hidden> / </span>
           <span className="text-ink">{product.name}</span>
-        </p>
+        </nav>
 
-        <div className="mt-6 grid items-start gap-10 lg:grid-cols-2">
-          <div className="relative aspect-square overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-black/5">
-            <Image src={img} alt={product.name} fill className="object-cover" sizes="(max-width: 1024px) 100vw, 50vw" priority />
+        <div className="mt-5 grid items-start gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14">
+          <div className="relative -mx-[clamp(1rem,4vw,2rem)] aspect-square overflow-hidden bg-crumb-pale sm:mx-0 sm:rounded-[1.75rem] lg:sticky lg:top-24">
+            <Image src={size.image} alt={`${product.name}, cooked and in the packet`} fill className="object-cover" sizes="(max-width: 1024px) 100vw, 50vw" priority />
           </div>
 
           <div>
-            <p className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-semibold uppercase tracking-wide text-ink ring-1 ring-black/5">
-              <span className={`h-2.5 w-2.5 rounded-full ${veg ? "bg-veg" : "bg-[#b91c1c]"}`} aria-hidden />
-              {veg ? "Veg" : "Non-veg"}
-            </p>
-            <h1 className="font-display mt-4 text-4xl text-ink md:text-5xl">{product.name}</h1>
-            <p className="mt-4 max-w-xl text-muted leading-relaxed">{summary}</p>
+            <VegMark veg={veg} className="text-base" />
+            <h1 className="title mt-2 lg:text-[3.25rem]">{product.name}</h1>
+            <p className="lede mt-4">{summary}</p>
 
-            <dl className="mt-6 divide-y divide-black/5 rounded-2xl bg-white ring-1 ring-black/5">
-              {specs.map(([term, value]) => (
-                <div key={term} className="flex items-center justify-between gap-4 px-4 py-3 text-sm">
-                  <dt className="text-muted">{term}</dt>
-                  <dd className="font-semibold text-ink">{value}</dd>
-                </div>
-              ))}
-            </dl>
-
-            <div className="mt-6">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-ink">General frozen handling</h2>
-              <ul className="mt-3 space-y-2 text-sm leading-relaxed text-muted">
-                {FROZEN_HANDLING.map((note) => (
-                  <li key={note}>{note}</li>
+            {line.sizes.length > 1 ? (
+              <nav aria-label="Size" className="mt-6 grid auto-cols-fr grid-flow-col gap-2">
+                {line.sizes.map((s) => (
+                  <Link
+                    key={s.sku}
+                    href={`/products/${encodeURIComponent(s.sku)}`}
+                    aria-current={s.sku === size.sku ? "page" : undefined}
+                    className={`rounded-xl px-3 py-2.5 leading-tight transition ${
+                      s.sku === size.sku ? "bg-ink text-white" : "bg-crumb-pale hover:bg-crumb"
+                    }`}
+                  >
+                    <span className="block text-lg font-extrabold">{s.size || s.pack}</span>
+                    <span className="data block text-[0.9375rem]">
+                      {s.units} {line.unit[1]}
+                      {s.perPiece > 0 ? `, ${rupees(s.perPiece)} each` : ""}
+                    </span>
+                  </Link>
                 ))}
-              </ul>
-              <p className="mt-2 text-xs text-muted">These notes apply to the frozen range. They are not a lab spec for this SKU.</p>
-            </div>
+              </nav>
+            ) : null}
 
-            <div className="mt-6">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-ink">Ordering and supply</h2>
-              <p className="mt-3 text-sm leading-relaxed text-muted">
-                Each packet of {product.name} holds {product.packSize || `${product.unitsPerPkt} pieces`}. It is sold
-                by the packet at B2B rates to restaurants, cafes, hotels, cloud kitchens, QSR chains and distributors. It is
-                made at our plant in Chinchwad, Pune and dispatched frozen to {KEY_AREAS.join(", ")} and other cities
-                in Maharashtra. See the{" "}
-                <Link href="/price-list" className="font-semibold text-brand hover:underline">
-                  full B2B price list
-                </Link>{" "}
-                or{" "}
-                <Link href={enquireHref} className="font-semibold text-brand hover:underline">
-                  ask for samples
-                </Link>
-                .
+            <div className="mt-6 rounded-pack bg-crumb p-5 sm:p-6">
+              <p className="data flex flex-wrap items-baseline gap-x-3">
+                <span className="text-5xl font-extrabold tracking-tight">{size.rate > 0 ? rupees(size.rate) : "Rate on request"}</span>
+                <span className="text-lg font-semibold">
+                  {size.rate > 0 ? "a packet" : ""}
+                  {size.perPiece > 0 ? `, ${rupees(size.perPiece)} a ${line.unit[0]}` : ""}
+                </span>
               </p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <OrderControl item={size} big />
+                <a href={whatsApp} target="_blank" rel="noopener noreferrer" className="btn btn-white min-h-14 text-lg">
+                  <WhatsAppIcon />
+                  Ask on WhatsApp
+                </a>
+              </div>
             </div>
 
-            <ProductCardActions
-              variant="detail"
-              sku={product.sku}
-              name={product.name}
-              packSize={label}
-              rateB2b={product.rateB2b}
-              category={product.category}
-              imageUrl={img}
-              enquireHref={enquireHref}
+            <BackOfPack
+              className="mt-8"
+              title="Back of the pack"
+              rows={[
+                ["Pack", label],
+                ["Pieces in a packet", String(product.unitsPerPkt)],
+                ["Unit price", product.usp > 0 ? money(product.usp) : "On request"],
+                ["B2B rate per packet", product.rateB2b > 0 ? money(product.rateB2b) : "On request"],
+                ["Food type", veg ? "Veg" : "Non-veg"],
+                ["FSSAI licence", company?.fssai?.trim() || "On request"],
+              ]}
             />
+
+            <h2 className="mt-10 text-2xl font-extrabold">Storing and cooking</h2>
+            <ul className="mt-3 list-disc space-y-1.5 pl-5 marker:text-brand">
+              {FROZEN_HANDLING.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+
+            <h2 className="mt-8 text-2xl font-extrabold">Ordering and supply</h2>
+            <p className="mt-3">
+              Each packet of {product.name} holds {product.packSize || `${product.unitsPerPkt} pieces`}. It is sold by the
+              packet at B2B rates to restaurants, cafes, hotels, cloud kitchens, QSR chains and distributors. It is made at
+              our plant in Chinchwad, Pune and dispatched frozen to {KEY_AREAS.join(", ")} and other cities in Maharashtra.
+              See the{" "}
+              <Link href="/price-list" className="font-bold text-brand-deep underline">
+                full B2B price list
+              </Link>{" "}
+              or{" "}
+              <Link href={enquireHref} className="font-bold text-brand-deep underline">
+                ask for samples
+              </Link>
+              .
+            </p>
           </div>
         </div>
+      </div>
 
-        {related.length > 0 ? (
-          <section className="mt-16">
-            <div className="flex items-end justify-between gap-4">
-              <h2 className="font-display text-3xl text-ink">More in this range</h2>
-              <Link href="/products" className="text-sm font-semibold text-brand hover:underline">
-                All products →
+      {related.length > 0 ? (
+        <section className="border-t border-ink/10">
+          <div className="wrap py-14 lg:py-20">
+            <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+              <h2 className="title">More {veg ? "veg" : "non-veg"} products</h2>
+              <Link href="/products" className="btn btn-line">
+                All products
               </Link>
             </div>
-            <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {related.map((item) => (
-                <ProductCard key={item.sku} product={item} showPrice />
-              ))}
-            </div>
-          </section>
-        ) : null}
-      </div>
-    </div>
+            <LineGrid lines={related} />
+          </div>
+        </section>
+      ) : null}
+    </>
   );
 }
