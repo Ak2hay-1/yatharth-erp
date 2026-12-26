@@ -87,7 +87,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
         </nav>
 
         <div className="mt-5 grid items-start gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-14 lg:gap-y-10">
-          <div className="relative -mx-[clamp(1rem,4vw,2rem)] aspect-square overflow-hidden bg-crumb-pale sm:mx-0 sm:rounded-[1.75rem]">
+          <div className="relative -mx-[clamp(1rem,4vw,2rem)] aspect-[5/4] overflow-hidden bg-crumb-pale sm:mx-0 sm:aspect-square sm:rounded-[1.75rem]">
             <Image src={size.image} alt={`${product.name}, cooked and in the packet`} fill className="object-cover" sizes="(max-width: 1024px) 100vw, 50vw" priority />
           </div>
 
