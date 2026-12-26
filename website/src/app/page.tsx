@@ -155,7 +155,7 @@ export default async function HomePage() {
 
       <section className="grid lg:grid-cols-2">
         <div className="on-dark bg-leaf-deep text-white">
-          <div className="ml-auto flex h-full max-w-[39rem] flex-col items-start px-[clamp(1rem,4vw,2rem)] py-14 lg:py-20 lg:pr-14">
+          <div className="flex h-full flex-col lg:ml-auto lg:max-w-[39rem] items-start px-[clamp(1rem,4vw,2rem)] py-14 lg:py-20 lg:pr-14">
             <h2 className="title">Running a kitchen?</h2>
             <p className="lede mt-4">
               Order by the packet at the rates on this page. Ask for samples before your first order, or for a pack size
@@ -167,7 +167,7 @@ export default async function HomePage() {
           </div>
         </div>
         <div className="bg-brand">
-          <div className="mr-auto flex h-full max-w-[39rem] flex-col items-start px-[clamp(1rem,4vw,2rem)] py-14 lg:py-20 lg:pl-14">
+          <div className="flex h-full flex-col lg:mr-auto lg:max-w-[39rem] items-start px-[clamp(1rem,4vw,2rem)] py-14 lg:py-20 lg:pl-14">
             <h2 className="title">Want to distribute?</h2>
             <p className="lede mt-4 font-medium">
               We supply distributor packs with clear per-packet rates, dispatched frozen from Chinchwad. Tell us your city
