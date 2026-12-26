@@ -93,7 +93,15 @@ export default async function ProductDetailPage({ params }: PageProps) {
 
           <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
             <VegMark veg={veg} className="text-base" />
-            <h1 className="title mt-2 lg:text-[3.25rem]">{product.name}</h1>
+            <h1 className="title mt-2 lg:text-[3.25rem]">
+              {line.name}
+              {size.size ? (
+                <>
+                  <span className="sr-only"> - </span>
+                  <span className="block font-semibold">{size.size}</span>
+                </>
+              ) : null}
+            </h1>
             <p className="lede mt-4">{summary}</p>
 
             {line.sizes.length > 1 ? (

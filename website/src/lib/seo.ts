@@ -3,7 +3,7 @@ import type { PublicCompany, PublicProduct } from "@/lib/api";
 import { SERVICE_AREAS } from "@/lib/catalog";
 import { CONTACT, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
-const DEFAULT_IMAGE = "/marketing/hero-burger.jpg";
+const DEFAULT_IMAGE = "/brand/share.jpg";
 
 /** Absolute URL on the canonical host for a site path or an already absolute URL. */
 export function absoluteUrl(pathOrUrl: string) {

@@ -1,3 +1,5 @@
+import { CONTACT } from "@/lib/site";
+
 export const SERVICE_AREAS = [
   "Pune",
   "Pimpri-Chinchwad",
@@ -34,6 +36,9 @@ export type NavLink =
   | { label: string; children: Array<{ slug: string; href: string; label: string }> };
 
 export const BUSINESS_HOURS = "Mon–Sat, 9:00 AM – 6:00 PM";
+
+/** Google Maps search for the plant's address (same address as site.ts). */
+export const MAP_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(CONTACT.address)}`;
 
 export const GENERAL_WHATSAPP_TEXT = "Hello Yathartha Foods, I would like to enquire about your frozen food range.";
 

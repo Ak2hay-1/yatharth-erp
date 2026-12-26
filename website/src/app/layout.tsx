@@ -29,20 +29,13 @@ export const metadata: Metadata = {
     siteName: SITE_NAME,
     title: SITE_NAME,
     description: SITE_DESCRIPTION,
-    images: [{ url: "/marketing/hero-burger.jpg", alt: SITE_NAME }],
+    images: [{ url: "/brand/share.jpg", alt: SITE_NAME }],
   },
   twitter: {
     card: "summary_large_image",
     title: SITE_NAME,
     description: SITE_DESCRIPTION,
-    images: ["/marketing/hero-burger.jpg"],
-  },
-  icons: {
-    icon: [
-      { url: "/favicon.svg", type: "image/svg+xml" },
-      { url: "/favicon.ico" },
-    ],
-    apple: [{ url: "/favicon.svg" }],
+    images: ["/brand/share.jpg"],
   },
 };
 

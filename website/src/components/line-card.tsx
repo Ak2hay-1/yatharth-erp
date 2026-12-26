@@ -56,7 +56,10 @@ export function LineCard({ line, headingLevel = "h3" }: { line: ProductLine; hea
               </button>
             ))}
           </div>
-        ) : null}
+        ) : (
+          // One-size lines say so in the same place, so prices and buttons line up across a row.
+          <p className="mt-2.5 flex min-h-9 w-fit items-center rounded-lg bg-crumb-pale px-2.5 text-[0.9375rem] font-bold">{note || "One size"}</p>
+        )}
 
         <p className="data mt-2.5 flex flex-wrap items-baseline gap-x-2">
           <span className="text-2xl font-extrabold sm:text-3xl">{size.rate > 0 ? rupees(size.rate) : "Rate on request"}</span>
@@ -65,7 +68,6 @@ export function LineCard({ line, headingLevel = "h3" }: { line: ProductLine; hea
             {size.perPiece > 0 ? `, ${rupees(size.perPiece)} each` : ""}
           </span>
         </p>
-        {note ? <p className="text-[0.9375rem] text-muted">{note}</p> : null}
 
         <div className="mt-auto pt-3">
           <OrderControl item={size} />
