@@ -70,7 +70,7 @@ export function LineCard({ line, headingLevel = "h3" }: { line: ProductLine; hea
         </p>
 
         <div className="mt-auto pt-3">
-          <OrderControl item={size} />
+          <OrderControl key={size.sku} item={size} />
         </div>
       </div>
     </article>

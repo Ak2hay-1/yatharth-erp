@@ -64,7 +64,7 @@ export default async function HomePage() {
             </div>
           </div>
 
-          <div className="relative mx-auto mt-8 flex w-full max-w-[40rem] items-end justify-center lg:mt-12">
+          <div className="relative mx-auto mt-16 flex w-full max-w-[40rem] items-end justify-center">
             <Image
               src="/brand/pack-veg-burger.webp"
               alt="Packet of 20 Yathartha veg burger patties"
@@ -90,7 +90,7 @@ export default async function HomePage() {
               className="pack-shadow w-[37%] origin-bottom -translate-x-[18%] rotate-[7deg]"
             />
             {low ? (
-              <p className="absolute left-[2%] top-[-2%] z-20 flex aspect-square w-[6.75rem] -rotate-12 flex-col items-center justify-center rounded-full bg-leaf-deep text-center leading-none text-white sm:w-36 lg:left-0">
+              <p className="absolute left-[2%] top-[-20%] z-20 flex aspect-square w-[6.75rem] -rotate-12 flex-col items-center justify-center rounded-full bg-leaf-deep text-center leading-none text-white sm:w-36 lg:left-0">
                 <span className="text-sm font-semibold sm:text-lg">from</span>
                 <span className="data text-3xl font-extrabold sm:text-[2.6rem]">{low.price}</span>
                 <span className="mt-0.5 text-sm font-semibold sm:text-lg">a {low.unit}</span>

@@ -24,6 +24,7 @@ export function QuantityInput({
   ariaLabel?: string;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const shown = draft ?? String(value);
 
   return (
     <input
@@ -33,7 +34,9 @@ export function QuantityInput({
       max={MAX_QTY}
       step={1}
       aria-label={ariaLabel}
-      value={draft ?? String(value)}
+      value={shown}
+      // As wide as the number, so number and unit stay centred together.
+      style={{ width: `${Math.max(1, shown.length) + 0.4}ch` }}
       onChange={(e) => {
         setDraft(e.target.value);
         const qty = parseQuantity(e.target.value);

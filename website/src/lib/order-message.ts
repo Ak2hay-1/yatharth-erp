@@ -17,11 +17,11 @@ export function buildOrderMessage(items: CartItem[], customer: OrderCustomer): s
   for (const item of items) {
     const lineTotal = item.rateB2b * item.quantity;
     total += lineTotal;
-    const pack = item.packSize || "pkt";
+    const packets = `${item.quantity} ${item.quantity === 1 ? "packet" : "packets"}${item.packSize ? ` of ${item.packSize}` : ""}`;
     if (item.rateB2b > 0) {
-      lines.push(`• ${item.name} — ${item.quantity} ${pack} × ${money(item.rateB2b)} = ${money(lineTotal)}`);
+      lines.push(`• ${item.name}: ${packets} × ${money(item.rateB2b)} = ${money(lineTotal)}`);
     } else {
-      lines.push(`• ${item.name} — ${item.quantity} ${pack}`);
+      lines.push(`• ${item.name}: ${packets}`);
     }
   }
 

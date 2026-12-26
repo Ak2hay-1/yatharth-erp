@@ -47,8 +47,8 @@ export function SiteHeader({ phone }: { phone: string }) {
       </div>
 
       <header className="no-print sticky top-0 z-40 bg-white shadow-[0_1px_0_rgb(42_21_9/0.12)]">
-        <div className="wrap relative flex min-h-[4.5rem] items-center justify-between gap-4">
-          <Link href="/" className="shrink-0">
+        <div className="wrap relative flex min-h-[4.5rem] items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr]">
+          <Link href="/" className="shrink-0 justify-self-start">
             <Image src="/logo.png" alt="Yathartha Foods & Beverages" width={520} height={193} className="h-12 w-auto lg:h-14" priority />
           </Link>
 
@@ -64,7 +64,7 @@ export function SiteHeader({ phone }: { phone: string }) {
             )}
           </nav>
 
-          <div className="hidden shrink-0 items-center gap-2 lg:flex">
+          <div className="hidden shrink-0 items-center gap-2 justify-self-end lg:flex">
             <CartButton className="hover:bg-crumb-pale" />
             <a href={buildWhatsAppUrl(phone, GENERAL_WHATSAPP_TEXT)} target="_blank" rel="noopener noreferrer" className="btn btn-main">
               <WhatsAppIcon />
@@ -138,12 +138,14 @@ export function SiteFooter({ phone, email }: { phone?: string; email?: string })
         </div>
       </div>
 
-      <div className="wrap border-t border-white/20 py-8 text-[0.9375rem] text-white/80">
-        <p>
-          <span className="font-bold text-white">Areas we serve: </span>
-          {SERVICE_AREAS.join(", ")}.
-        </p>
-        <p className="mt-4">© {new Date().getFullYear()} Yathartha Foods & Beverages</p>
+      <div className="wrap text-[0.9375rem] text-white/80">
+        <div className="border-t border-white/20 py-8">
+          <p>
+            <span className="font-bold text-white">Areas we serve: </span>
+            {SERVICE_AREAS.join(", ")}.
+          </p>
+          <p className="mt-4">© {new Date().getFullYear()} Yathartha Foods & Beverages</p>
+        </div>
       </div>
     </footer>
   );
