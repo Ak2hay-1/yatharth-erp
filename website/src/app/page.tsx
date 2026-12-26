@@ -45,7 +45,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <section className="relative overflow-hidden bg-crumb">
+      <section className="relative overflow-x-clip bg-crumb">
         <div className="wrap relative z-10 grid items-end gap-x-8 pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:pt-0">
           <div className="lg:self-center lg:py-20">
             <h1 className="display">Frozen burger patties and nuggets for busy kitchens</h1>
