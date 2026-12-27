@@ -16,20 +16,19 @@ export const metadata: Metadata = {
 
 export default function OrderPage() {
   return (
-    <div className="min-h-full bg-cream">
-      <div className="border-b border-black/5 bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-14">
-          <h1 className="font-display text-4xl text-neutral-900">Your order</h1>
-          <p className="mt-3 max-w-2xl text-neutral-600">
-            Review items, fill in your details, and place the order. We save your enquiry and open WhatsApp with a
-            ready-made message.
+    <>
+      <section className="bg-crumb">
+        <div className="wrap py-10 lg:py-14">
+          <h1 className="title lg:text-[3.5rem]">Your order</h1>
+          <p className="lede mt-3 max-w-2xl font-medium">
+            Check the packets, add your details and place the order. We save it and open WhatsApp with the message ready to
+            send, so you can confirm it with us.
           </p>
         </div>
-      </div>
-
-      <div className="mx-auto max-w-6xl px-4 py-14">
+      </section>
+      <div className="wrap py-10 lg:py-14">
         <OrderReview />
       </div>
-    </div>
+    </>
   );
 }

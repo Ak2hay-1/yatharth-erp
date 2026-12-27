@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
-import { pageMetadata } from "@/lib/seo";
-import Image from "next/image";
 import Link from "next/link";
-import { fetchCompany } from "@/lib/api";
+import { BackOfPack } from "@/components/back-of-pack";
+import { VegMark } from "@/components/marks";
+import { PageTop } from "@/components/page-top";
+import { fetchCompany, fetchProducts } from "@/lib/api";
+import { BUSINESS_HOURS, MAP_URL } from "@/lib/catalog";
+import { groupProductLines } from "@/lib/product-lines";
+import { pageMetadata } from "@/lib/seo";
 import { CONTACT, SITE_NAME } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -16,104 +20,111 @@ export const metadata: Metadata = {
 
 const PILLARS = [
   {
-    title: "Quality production",
-    body: "Burger patties, nuggets and ready foods made to a standard recipe so outlets get the same result.",
+    title: "Made to one recipe",
+    body: "Burger patties, nuggets and ready foods follow a standard recipe, so every outlet gets the same result.",
   },
   {
-    title: "Hygienic facility",
+    title: "Hygienic production",
     body: "Production at our Chinchwad plant follows FSSAI-compliant processes.",
   },
   {
-    title: "Skilled team",
-    body: "A plant team focused on consistent batches, packing and cold-chain dispatch.",
-  },
-  {
-    title: "Growing partnerships",
-    body: "Supply for restaurants, cafes, hotels, QSR chains and distributors.",
+    title: "Packed and sent frozen",
+    body: "Our team packs each batch, keeps it traceable and dispatches it through the cold chain.",
   },
 ];
 
 export default async function AboutPage() {
-  const company = await fetchCompany();
-  const name = company?.name ?? "Yathartha Foods & Beverages";
-  // Site config, like the footer: the ERP company address has no street line.
-  const address = CONTACT.address;
+  const [company, products] = await Promise.all([fetchCompany(), fetchProducts()]);
+  const lines = groupProductLines(products);
+  const phone = company?.phone?.trim() || CONTACT.phone;
 
   return (
-    <div className="min-h-full bg-cream">
-      <div className="border-b border-black/5 bg-white">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 md:grid-cols-2 md:py-16">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand">Our story</p>
-            <h1 className="font-display mt-3 text-4xl text-ink md:text-5xl">About {name}</h1>
-            <p className="mt-4 text-lg leading-relaxed text-muted">
-              {name} manufactures frozen burger patties, nuggets and ready foods for hotels, restaurants, cafes and
-              distributors. Our plant in Chinchwad, Pune focuses on consistent taste, hygienic production and reliable
-              B2B supply.
-            </p>
-          </div>
-          <div className="relative aspect-[16/10] overflow-hidden rounded-3xl bg-ink shadow-sm">
-            <Image
-              src="/marketing/about-plant.jpg"
-              alt="Yathartha Foods plant exterior"
-              fill
-              className="object-cover"
-              sizes="(max-width: 768px) 100vw, 50vw"
-            />
-          </div>
-        </div>
-      </div>
+    <>
+      <PageTop title={`About ${SITE_NAME}`} image="/brand/cooked-veg-patties.webp" imageAlt="Two cooked veg burger patties with peas and carrot on a plate">
+        <p>
+          We manufacture frozen burger patties, nuggets and ready foods for hotels, restaurants, cafes and distributors.
+          Our plant is in Chinchwad, Pune, and the work there is about three things: consistent taste, hygienic production
+          and reliable B2B supply.
+        </p>
+      </PageTop>
 
-      <div className="mx-auto max-w-6xl px-4 py-14">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="wrap py-14 lg:py-20">
+        <h2 className="title">How we work</h2>
+        <div className="mt-9 grid gap-8 md:grid-cols-3">
           {PILLARS.map((item) => (
-            <div key={item.title} className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-black/5">
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-brand/15">
-                <span className="h-2.5 w-2.5 rounded-full bg-brand" />
-              </span>
-              <h2 className="mt-4 text-base font-semibold text-ink">{item.title}</h2>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{item.body}</p>
+            <div key={item.title} className="border-t-4 border-ink pt-4">
+              <h3 className="text-2xl font-extrabold leading-tight">{item.title}</h3>
+              <p className="mt-1.5">{item.body}</p>
             </div>
           ))}
         </div>
+      </section>
 
-        <div className="mt-10 grid gap-6 md:grid-cols-2">
-          <div className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-black/5">
-            <h2 className="text-lg font-semibold text-brand">Our location</h2>
-            <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-muted">{address}</p>
+      <section className="on-dark bg-leaf-deep text-white">
+        <div className="wrap grid gap-10 py-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] lg:gap-16 lg:py-20">
+          <div>
+            <h2 className="title">What we make</h2>
+            <p className="lede mt-4">Veg and chicken lines, packed by the piece count for restaurants, QSR chains and bulk buyers.</p>
+            <Link href="/products" className="btn btn-white mt-7">
+              See products and rates
+            </Link>
           </div>
-          <div className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-black/5">
-            <h2 className="text-lg font-semibold text-brand">Compliance</h2>
-            <dl className="mt-3 space-y-2 text-sm text-muted">
-              <div className="flex justify-between gap-4 border-b border-black/5 pb-2">
-                <dt>FSSAI</dt>
-                <dd className="font-medium text-ink">{company?.fssai || "On request"}</dd>
-              </div>
-              <div className="flex justify-between gap-4 border-b border-black/5 pb-2">
-                <dt>GSTIN</dt>
-                <dd className="font-medium text-ink">{company?.gstin || "On request"}</dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt>Phone</dt>
-                <dd className="font-medium text-ink">{company?.phone || "7028832038"}</dd>
-              </div>
-            </dl>
+          {lines.length > 0 ? (
+            <ul className="grid content-start gap-x-8 sm:grid-cols-2">
+              {lines.map((line) => (
+                <li key={line.key} className="border-b border-white/25">
+                  <Link
+                    href={`/products/${encodeURIComponent(line.sizes[0].sku)}`}
+                    className="flex min-h-14 items-center justify-between gap-4 py-2.5 text-lg font-bold leading-tight hover:text-crumb"
+                  >
+                    {line.name}
+                    <VegMark veg={line.veg} className="shrink-0 rounded-md bg-white px-2 py-1" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul className="grid content-start gap-x-8 text-lg font-bold sm:grid-cols-2">
+              {["Veg burger patties", "Chicken burger patties", "Veg and chicken nuggets", "Chicken cheese balls"].map((name) => (
+                <li key={name} className="border-b border-white/25 py-4">
+                  {name}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      <section className="wrap grid items-center gap-10 py-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-16 lg:py-24">
+        <div>
+          <h2 className="title">Visit, call or write</h2>
+          <p className="lede mt-4">Talk to us about samples, a regular order, or distributing our range in your city.</p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Link href="/contact" className="btn btn-main">
+              Contact us
+            </Link>
+            <a href={MAP_URL} target="_blank" rel="noopener noreferrer" className="btn btn-line">
+              Open in Google Maps
+            </a>
           </div>
         </div>
-
-        <div className="mt-8 rounded-3xl bg-ink p-8 text-white md:p-10">
-          <h2 className="font-display text-2xl">What we manufacture</h2>
-          <ul className="mt-4 grid gap-3 text-sm text-white/80 sm:grid-cols-2">
-            <li>Veg burger patties — aloo, corn and mixed veg</li>
-            <li>Non-veg chicken patties and crispy variants</li>
-            <li>Veg and cheese nuggets for QSR</li>
-            <li>HORECA bulk packs with packet pricing</li>
-          </ul>
-          <Link href="/contact" className="mt-6 inline-block rounded-full bg-brand px-5 py-3 text-sm font-semibold text-ink">
-            Talk to us
-          </Link>
-        </div>
-      </div>
-    </div>
+        <BackOfPack
+          title="Company details"
+          rows={[
+            ["Name", company?.legalName?.trim() || SITE_NAME],
+            ["Address", CONTACT.address],
+            ["FSSAI licence", company?.fssai?.trim() || "On request"],
+            ["GSTIN", company?.gstin?.trim() || "On request"],
+            [
+              "Phone",
+              <a key="phone" href={`tel:${phone}`} className="underline">
+                {phone}
+              </a>,
+            ],
+            ["Office hours", BUSINESS_HOURS],
+          ]}
+        />
+      </section>
+    </>
   );
 }

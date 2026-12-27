@@ -2,7 +2,10 @@
 
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
+import { WhatsAppIcon } from "@/components/marks";
 import { submitContact } from "@/lib/api";
+import { BUSINESS_HOURS, GENERAL_WHATSAPP_TEXT, MAP_URL } from "@/lib/catalog";
+import { buildWhatsAppUrl } from "@/lib/order-message";
 
 const BUSINESS_TYPES = ["Restaurant", "Cafe", "Hotel", "Cloud kitchen", "QSR chain", "Distributor", "Other"];
 
@@ -53,122 +56,113 @@ export function ContactForm() {
     });
     setPending(false);
     setOk(res.ok);
-    setStatus(res.ok ? "Thank you — we will get back to you soon." : res.error ?? "Something went wrong.");
+    setStatus(res.ok ? "Thank you. We have your enquiry and will get back to you soon." : res.error ?? "Something went wrong.");
     if (res.ok) form.reset();
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-black/5">
-      <h2 className="font-display text-2xl text-ink">Send an enquiry</h2>
+    <form onSubmit={onSubmit} className="space-y-5">
+      <h2 className="title">{intent === "distributor" ? "Become a distributor" : "Send an enquiry"}</h2>
       {product ? (
-        <p className="rounded-lg bg-brand/10 px-3 py-2 text-sm text-ink">
-          Enquiry about <span className="font-semibold">{product}</span>
+        <p className="rounded-xl bg-crumb-pale px-4 py-3">
+          About <strong>{product}</strong>
         </p>
       ) : null}
-      {intent === "distributor" ? (
-        <p className="rounded-lg bg-brand/10 px-3 py-2 text-sm text-ink">Distributor partnership enquiry</p>
-      ) : null}
-      <label className="block text-sm">
-        <span className="text-muted">Name</span>
-        <input name="name" required className="mt-1 w-full rounded-lg border border-neutral-200 bg-cream px-3 py-2 text-ink" />
-      </label>
-      <label className="block text-sm">
-        <span className="text-muted">Business name</span>
-        <input name="business" className="mt-1 w-full rounded-lg border border-neutral-200 bg-cream px-3 py-2 text-ink" />
-      </label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block text-sm">
-          <span className="text-muted">Phone</span>
-          <input name="phone" className="mt-1 w-full rounded-lg border border-neutral-200 bg-cream px-3 py-2 text-ink" />
-        </label>
-        <label className="block text-sm">
-          <span className="text-muted">Email</span>
-          <input
-            name="email"
-            type="email"
-            required
-            className="mt-1 w-full rounded-lg border border-neutral-200 bg-cream px-3 py-2 text-ink"
-          />
-        </label>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field label="Your name">
+          <input name="name" required maxLength={120} autoComplete="name" className="field" />
+        </Field>
+        <Field label="Business name" optional>
+          <input name="business" autoComplete="organization" className="field" />
+        </Field>
+        <Field label="Phone" optional>
+          <input name="phone" type="tel" maxLength={30} autoComplete="tel" className="field" />
+        </Field>
+        <Field label="Email">
+          <input name="email" type="email" required maxLength={200} autoComplete="email" className="field" />
+        </Field>
       </div>
-      <label className="block text-sm">
-        <span className="text-muted">Business type</span>
-        <select
-          key={defaultType}
-          name="businessType"
-          defaultValue={defaultType}
-          className="mt-1 w-full rounded-lg border border-neutral-200 bg-cream px-3 py-2 text-ink"
-        >
+      <Field label="Business type">
+        <select key={defaultType} name="businessType" defaultValue={defaultType} className="field">
           {BUSINESS_TYPES.map((type) => (
             <option key={type} value={type}>
               {type}
             </option>
           ))}
         </select>
-      </label>
-      <label className="block text-sm">
-        <span className="text-muted">Message</span>
-        <textarea
-          name="message"
-          required
-          rows={5}
-          defaultValue={defaultMessage}
-          key={defaultMessage}
-          className="mt-1 w-full rounded-lg border border-neutral-200 bg-cream px-3 py-2 text-ink"
-        />
-      </label>
-      <button
-        type="submit"
-        disabled={pending}
-        className="w-full rounded-full bg-brand py-3 text-sm font-semibold text-ink disabled:opacity-60"
-      >
+      </Field>
+      <Field label="What do you need?">
+        <textarea name="message" required rows={6} maxLength={4500} defaultValue={defaultMessage} key={defaultMessage} className="field" />
+      </Field>
+      <button type="submit" disabled={pending} className="btn btn-main min-h-14 w-full text-lg disabled:opacity-60">
         {pending ? "Sending…" : "Send enquiry"}
       </button>
-      {status ? <p className={`text-sm ${ok ? "text-veg" : "text-red-700"}`}>{status}</p> : null}
+      <p role="status" className={`font-semibold ${ok ? "text-veg" : "text-brand-deep"}`}>
+        {status}
+      </p>
     </form>
   );
 }
 
-export function ContactDetails({
-  address,
-  phone,
-  email,
-}: {
-  address: string;
-  phone: string;
-  email: string;
-}) {
+function Field({ label, optional = false, children }: { label: string; optional?: boolean; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block font-bold">
+        {label}
+        {optional ? <span className="font-normal text-muted"> (optional)</span> : null}
+      </span>
+      {children}
+    </label>
+  );
+}
+
+export function ContactDetails({ address, phone, email }: { address: string; phone: string; email: string }) {
+  const row = "border-t-2 border-ink py-4";
   return (
     <div>
-      <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand">Contact</p>
-      <h1 className="font-display mt-3 text-4xl text-ink md:text-5xl">Get in touch</h1>
-      <p className="mt-4 text-muted">Enquiries for distribution, HORECA supply, samples and quotes.</p>
-      <div className="mt-8 space-y-4 rounded-2xl bg-white p-6 text-sm shadow-sm ring-1 ring-black/5">
-        <p>
-          <span className="text-muted">Our location</span>
-          <br />
-          <span className="whitespace-pre-line text-ink">{address}</span>
-        </p>
-        <p>
-          <span className="text-muted">Call us</span>
-          <br />
-          <a href={`tel:${phone}`} className="text-lg font-semibold text-brand hover:underline">
-            {phone}
-          </a>
-        </p>
-        <p>
-          <span className="text-muted">Email us</span>
-          <br />
-          <a href={`mailto:${email}`} className="text-ink hover:text-brand">
-            {email}
-          </a>
-        </p>
-        <p>
-          <span className="text-muted">Business hours</span>
-          <br />
-          <span className="text-ink">Mon–Sat, 9:00 AM – 6:00 PM</span>
-        </p>
-      </div>
+      <h1 className="title lg:text-[3.5rem]">Get in touch</h1>
+      <p className="lede mt-4 font-medium">For regular supply, samples, quotes and distribution.</p>
+      <a
+        href={buildWhatsAppUrl(phone, GENERAL_WHATSAPP_TEXT)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="btn btn-main mt-7 min-h-14 text-lg"
+      >
+        <WhatsAppIcon />
+        Message us on WhatsApp
+      </a>
+      <dl className="mt-9">
+        <div className={row}>
+          <dt className="font-medium">Call</dt>
+          <dd>
+            <a href={`tel:${phone}`} className="data text-4xl font-extrabold hover:text-brand-deep">
+              {phone}
+            </a>
+          </dd>
+        </div>
+        <div className={row}>
+          <dt className="font-medium">Email</dt>
+          <dd>
+            <a href={`mailto:${email}`} className="break-all text-xl font-bold hover:text-brand-deep">
+              {email}
+            </a>
+          </dd>
+        </div>
+        <div className={row}>
+          <dt className="font-medium">Visit</dt>
+          <dd className="max-w-md text-lg font-bold">
+            {address}
+            <br />
+            <a href={MAP_URL} target="_blank" rel="noopener noreferrer" className="font-bold underline hover:text-brand-deep">
+              Open in Google Maps
+            </a>
+          </dd>
+        </div>
+        <div className={row}>
+          <dt className="font-medium">Office hours</dt>
+          <dd className="text-lg font-bold">{BUSINESS_HOURS}</dd>
+        </div>
+      </dl>
     </div>
   );
 }

@@ -1,7 +1,15 @@
 import type { NextConfig } from "next";
 import path from "path";
 
+// Preview deployments have no env of their own, so they would show an empty catalogue.
+// They read the public catalogue instead; production and local builds are unchanged.
+const previewApiUrl =
+  process.env.VERCEL_ENV === "preview" && !process.env.NEXT_PUBLIC_API_URL
+    ? { NEXT_PUBLIC_API_URL: "https://api.yatharthafoods.in", NEXT_PUBLIC_PREVIEW: "1" }
+    : {};
+
 const nextConfig: NextConfig = {
+  env: previewApiUrl,
   turbopack: {
     root: path.resolve("."),
   },

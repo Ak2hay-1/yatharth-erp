@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
-import { pageMetadata } from "@/lib/seo";
+import Image from "next/image";
 import Link from "next/link";
+import { VegMark } from "@/components/marks";
+import { PageTop } from "@/components/page-top";
 import { PrintButton } from "@/components/print-button";
-import { fetchPriceList, money } from "@/lib/api";
-import { SITE_NAME } from "@/lib/site";
+import { fetchCompany, fetchPriceList, rupees, type PriceList } from "@/lib/api";
+import { splitProductName } from "@/lib/product-lines";
+import { pageMetadata } from "@/lib/seo";
+import { CONTACT, SITE_NAME } from "@/lib/site";
 
 export const metadata: Metadata = {
   ...pageMetadata({
@@ -14,103 +18,125 @@ export const metadata: Metadata = {
   }),
 };
 
-const CATALOG_POINTS = [
-  { title: "Complete product range", body: "Veg and non-veg patties and nuggets in one list." },
-  { title: "Packaging information", body: "Units per packet next to each B2B rate." },
-  { title: "Preparation", body: "Cook from frozen. Handling notes sit on each product page." },
-  { title: "Restaurants and distributors", body: "Packet rates for HORECA outlets and bulk buyers." },
-];
+type Row = PriceList["veg"][number];
 
-function PriceTable({
-  title,
-  rows,
-}: {
-  title: string;
-  rows: Array<{ name: string; usp: number; unitsPerPkt: number; rateB2b: number }>;
-}) {
+/** Rows of one product together, smallest piece first. */
+function groupRows(rows: Row[]) {
+  const groups = new Map<string, Row[]>();
+  for (const row of rows) {
+    const { line } = splitProductName(row.name);
+    groups.set(line, [...(groups.get(line) ?? []), row]);
+  }
+  return [...groups.entries()].map(([line, list]) => ({
+    line,
+    rows: [...list].sort((a, b) => b.unitsPerPkt - a.unitsPerPkt || a.usp - b.usp),
+  }));
+}
+
+function PriceTable({ title, veg, rows }: { title: string; veg: boolean; rows: Row[] }) {
   if (!rows.length) return null;
+  const num = "px-2 py-3 text-right sm:px-4";
   return (
-    <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5">
-      <div className="bg-brand px-4 py-3 text-sm font-semibold text-ink">{title}</div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-cream text-left text-xs uppercase tracking-wide text-muted">
-            <tr>
-              <th className="px-4 py-3">Product</th>
-              <th className="px-4 py-3">Unit price (Rs.)</th>
-              <th className="px-4 py-3">Pcs / pkt</th>
-              <th className="px-4 py-3">B2B packet (Rs.)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={r.name} className={i % 2 ? "bg-cream/70" : "bg-white"}>
-                <td className="px-4 py-3 text-ink">{r.name}</td>
-                <td className="px-4 py-3 text-muted">{money(r.usp)}</td>
-                <td className="px-4 py-3 text-muted">{r.unitsPerPkt}</td>
-                <td className="px-4 py-3 font-semibold text-brand">{money(r.rateB2b)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <section className="break-inside-avoid-page">
+      <div className="mb-4 flex items-center justify-between gap-4">
+        <h2 className="text-3xl font-extrabold">{title}</h2>
+        <VegMark veg={veg} className="text-base" />
       </div>
-    </div>
+      <table className="data w-full border-t-[6px] border-ink">
+        <thead>
+          <tr className="border-b-2 border-ink align-bottom text-left text-[0.9375rem] font-bold leading-tight">
+            <th scope="col" className="py-3 pr-2">
+              Product
+            </th>
+            <th scope="col" className={num}>
+              Pieces
+            </th>
+            <th scope="col" className={num}>
+              Per piece
+            </th>
+            <th scope="col" className="py-3 pl-2 text-right sm:pl-4">
+              Packet rate
+            </th>
+          </tr>
+        </thead>
+        {groupRows(rows).map(({ line, rows: group }) => (
+          <tbody key={line} className="border-b border-ink/25">
+            {group.map((r, i) => {
+              const { size } = splitProductName(r.name);
+              return (
+                <tr key={r.sku ?? r.name}>
+                  <th scope="row" className="py-2.5 pr-2 text-left font-normal leading-tight">
+                    <Link href={`/products/${encodeURIComponent(r.sku)}`} className="hover:text-brand-deep hover:underline">
+                      <span className={i === 0 ? "font-bold" : "sr-only"}>{line}</span>
+                      {size ? <span className="block text-muted">{size}</span> : null}
+                    </Link>
+                  </th>
+                  <td className={`${num} align-bottom`}>{r.unitsPerPkt}</td>
+                  <td className={`${num} align-bottom`}>{r.usp > 0 ? rupees(r.usp) : "Ask"}</td>
+                  <td className="py-2.5 pl-2 text-right align-bottom text-lg font-extrabold sm:pl-4">{r.rateB2b > 0 ? rupees(r.rateB2b) : "Ask"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        ))}
+      </table>
+    </section>
   );
 }
 
 export default async function PriceListPage() {
-  const list = await fetchPriceList();
+  const [list, company] = await Promise.all([fetchPriceList(), fetchCompany()]);
+  const phone = company?.phone?.trim() || CONTACT.phone;
+  const updated = list?.updatedAt
+    ? new Date(list.updatedAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })
+    : "";
+  const hasRows = Boolean(list && (list.veg.length || list.nonVeg.length));
 
   return (
-    <div className="min-h-full bg-cream">
-      <div className="border-b border-black/5 bg-white">
-        <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-12 md:grid-cols-[1.3fr_0.7fr] md:py-14">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand">E-catalog</p>
-            <h1 className="font-display mt-2 text-4xl text-ink md:text-5xl">Download our e-catalog</h1>
-            <p className="mt-3 max-w-2xl text-muted">
-              Live B2B packet rates for distributors and HORECA. The list updates when the plant publishes from the ERP.
-              Download PDF opens your browser print dialog so you can save this list.
-            </p>
-            {list?.updatedAt ? (
-              <p className="mt-2 text-xs text-muted">Last updated: {new Date(list.updatedAt).toLocaleString("en-IN")}</p>
-            ) : null}
-            <div className="mt-6 flex flex-wrap gap-3">
-              <PrintButton
-                label="Download PDF"
-                className="rounded-full bg-brand px-5 py-3 text-sm font-semibold text-ink disabled:opacity-60"
-              />
-              <Link
-                href="/contact?intent=catalog"
-                className="no-print rounded-full border border-neutral-300 px-5 py-3 text-sm font-semibold text-ink"
-              >
-                Request physical catalog
-              </Link>
-            </div>
-          </div>
-          <ul className="grid gap-3">
-            {CATALOG_POINTS.map((point) => (
-              <li key={point.title} className="rounded-2xl bg-cream px-4 py-3">
-                <p className="text-sm font-semibold text-ink">{point.title}</p>
-                <p className="mt-1 text-xs leading-relaxed text-muted">{point.body}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
+    <>
+      {/* Letterhead for the printed or saved PDF, where the site header is hidden. */}
+      <div className="wrap hidden items-end justify-between border-b-2 border-ink pb-3 print:flex">
+        <Image src="/logo.png" alt={SITE_NAME} width={520} height={193} className="h-16 w-auto" />
+        <p className="text-right">
+          {phone}
+          <br />
+          yatharthafoods.in
+        </p>
       </div>
 
-      <div className="mx-auto max-w-6xl px-4 py-14">
-        {!list ? (
-          <p className="rounded-xl border border-dashed border-neutral-300 bg-white p-8 text-center text-muted">
-            Price list not available yet. Configure sync in ERP and click Publish to website.
-          </p>
-        ) : (
-          <div className="space-y-8">
-            <PriceTable title="Veg products" rows={list.veg} />
-            <PriceTable title="Non-veg products" rows={list.nonVeg} />
+      <PageTop title="B2B price list">
+        <p>
+          Rates per packet for restaurants, hotels, cafes and distributors. Save the page as a PDF to keep our e-catalog on
+          your phone.
+        </p>
+        {updated ? <p className="mt-2 text-base">Rates updated on {updated}.</p> : null}
+        <div className="no-print mt-7 flex flex-wrap gap-3">
+          <PrintButton label="Save as PDF or print" className="btn btn-main" />
+          <Link href="/contact?intent=catalog" className="btn btn-white">
+            Ask for a printed copy
+          </Link>
+        </div>
+      </PageTop>
+
+      <div className="wrap py-12 lg:py-16">
+        {hasRows && list ? (
+          <div className="grid items-start gap-x-14 gap-y-12 lg:grid-cols-2 print:block print:space-y-8">
+            <PriceTable title="Veg" veg rows={list.veg} />
+            <PriceTable title="Non-veg" veg={false} rows={list.nonVeg} />
           </div>
+        ) : (
+          <p className="rounded-pack bg-crumb-pale p-8 text-center">
+            The price list is being updated. Call{" "}
+            <a href={`tel:${phone}`} className="font-bold underline">
+              {phone}
+            </a>{" "}
+            for today&apos;s rates.
+          </p>
         )}
+        <p className="mt-10 max-w-2xl text-muted">
+          Every line is cooked from frozen. Storing and cooking notes are on each product&apos;s page.
+        </p>
       </div>
-    </div>
+    </>
   );
 }
